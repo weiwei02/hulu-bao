@@ -1,6 +1,10 @@
 .DS_Store
 node_modules/
-project.private.config.json
+library/
+temp/
+local/
+build/
+profiles/
 *.log
 .vscode/
 .idea/
