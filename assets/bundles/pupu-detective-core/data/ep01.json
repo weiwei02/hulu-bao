@@ -1,0 +1,155 @@
+{
+  "episodeId": 1,
+  "title": "呼噜宝·未来名侦探登场！",
+  "sideClients": [
+    { "id": "ep01_side_01", "name": "幸运猫咖啡店长", "task": "找回被风吹走的红茶菜单卡", "coinReward": 50 },
+    { "id": "ep01_side_02", "name": "面包屋小徒弟", "task": "把 3 袋紫色地瓜粉送回操作台", "coinReward": 60 },
+    { "id": "ep01_side_03", "name": "街口送信员", "task": "识别门牌上贴错的胡萝卜贴纸", "coinReward": 50 }
+  ],
+  "photoTargets": [
+    {
+      "id": "ep01_clue_flour_prints",
+      "label": "面粉小脚印",
+      "x": 0.42,
+      "y": 0.72,
+      "radius": 0.08,
+      "minZoom": 1.2,
+      "evidenceId": "ev_flour_prints",
+      "humorFeedback": "咔嚓！清晰的面粉脚印拍进证物袋啦，凶手走得很匆忙呢！"
+    },
+    {
+      "id": "ep01_clue_purple_spoon",
+      "label": "紫薯泥小勺",
+      "x": 0.64,
+      "y": 0.56,
+      "radius": 0.07,
+      "minZoom": 1.4,
+      "evidenceId": "ev_purple_spoon",
+      "humorFeedback": "咔嚓！沾着紫薯泥的小勺子，看来是个甜食爱好者！"
+    },
+    {
+      "id": "ep01_clue_blue_ribbon",
+      "label": "掉落的蓝丝带",
+      "x": 0.28,
+      "y": 0.45,
+      "radius": 0.07,
+      "minZoom": 1.3,
+      "evidenceId": "ev_blue_ribbon",
+      "humorFeedback": "咔嚓！柜台边挂着一根蓝色丝带，记在布朗的小本本上！"
+    },
+    {
+      "id": "ep01_distractor_toast",
+      "label": "烤焦的吐司",
+      "x": 0.80,
+      "y": 0.34,
+      "radius": 0.09,
+      "minZoom": 1.0,
+      "isDistractor": true,
+      "humorFeedback": "呼噜噜，那是店长刚烤糊的早饭吐司，可不是小偷留下的哦！"
+    }
+  ],
+  "sketchSlots": [
+    {
+      "slotId": "headwear",
+      "title": "帽子或发饰",
+      "options": [
+        {
+          "id": "opt_hat_blue_ribbon",
+          "label": "蓝色丝带小礼帽",
+          "isCorrect": true,
+          "pureModeHint": "看看证物袋里那根蓝丝带吧！"
+        },
+        {
+          "id": "opt_hat_chef",
+          "label": "白色高厨师帽",
+          "isCorrect": false,
+          "humorWrongLine": "噗噗，面包店长戴着厨师帽可一直在柜台后面呢！"
+        }
+      ]
+    },
+    {
+      "slotId": "bag_item",
+      "title": "随身携带的东西",
+      "options": [
+        {
+          "id": "opt_bag_real_paper",
+          "label": "沾面粉的牛皮纸袋",
+          "isCorrect": true,
+          "pureModeHint": "现场掉的是白白的面粉哦！"
+        },
+        {
+          "id": "opt_bag_empty_box",
+          "label": "干净的空铁盒",
+          "isCorrect": false,
+          "humorWrongLine": "空铁盒里什么面包屑都没有，不像小偷拿走的袋子呀！"
+        }
+      ]
+    }
+  ],
+  "challengeLocks": [
+    {
+      "id": "ep01_lock_01",
+      "type": "arithmetic",
+      "prompt": "面包盘原来有 8 个胡萝卜面包，被偷走后只剩 3 个，小偷拿走了几个？",
+      "choices": ["4 个", "5 个", "6 个"],
+      "answerIndex": 1
+    }
+  ],
+  "maze": {
+    "episodeId": 1,
+    "width": 11,
+    "height": 9,
+    "timeLimitSec": 120,
+    "start": { "x": 1, "y": 1 },
+    "goal": { "x": 9, "y": 7 },
+    "grid": [
+      "###########",
+      "#S..#.....#",
+      "#.#.#.###.#",
+      "#.#...#...#",
+      "#.###.#.#.#",
+      "#...#.#.#.#",
+      "###.#...#.#",
+      "#.....#..G#",
+      "###########"
+    ],
+    "gimmicks": [
+      {
+        "id": "sw_excavator_b",
+        "type": "excavator",
+        "label": "挖掘机 B",
+        "coord": { "x": 5, "y": 3 },
+        "linkedIds": ["gate_main"]
+      },
+      {
+        "id": "gate_main",
+        "type": "gate",
+        "label": "蓝漆铁门",
+        "coord": { "x": 8, "y": 7 },
+        "initialOpen": false
+      },
+      {
+        "id": "lift_a",
+        "type": "lift",
+        "label": "升降梯 A",
+        "coord": { "x": 1, "y": 5 },
+        "targetCoord": { "x": 5, "y": 1 }
+      },
+      {
+        "id": "lift_c",
+        "type": "lift",
+        "label": "升降梯 C",
+        "coord": { "x": 7, "y": 3 },
+        "targetCoord": { "x": 9, "y": 5 }
+      }
+    ],
+    "items": [
+      { "id": "pie_1", "type": "sweet_potato_pie", "coord": { "x": 2, "y": 1 }, "scoreValue": 400, "coinValue": 10 },
+      { "id": "pie_2", "type": "sweet_potato_pie", "coord": { "x": 6, "y": 1 }, "scoreValue": 400, "coinValue": 10 },
+      { "id": "mark_ep01_fixed", "type": "butt_mark_fixed", "coord": { "x": 4, "y": 3 }, "scoreValue": 800, "coinValue": 25 },
+      { "id": "mark_ep01_rand_1", "type": "butt_mark_random", "coord": { "x": 1, "y": 3 }, "scoreValue": 600, "coinValue": 20 },
+      { "id": "mark_ep01_rand_2", "type": "butt_mark_random", "coord": { "x": 5, "y": 7 }, "scoreValue": 600, "coinValue": 20 },
+      { "id": "mark_ep01_rand_3", "type": "butt_mark_random", "coord": { "x": 9, "y": 2 }, "scoreValue": 600, "coinValue": 20 }
+    ]
+  }
+}

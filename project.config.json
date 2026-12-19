@@ -1,0 +1,25 @@
+{
+  "description": "呼噜宝微信小游戏（调试阶段默认 touristappid，上线前替换为正式 AppID）",
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "docs" },
+      { "type": "folder", "value": "scripts" }
+    ]
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": false,
+    "minified": true,
+    "newFeature": true,
+    "autoAudits": false,
+    "checkSiteMap": false,
+    "nodeModules": false
+  },
+  "compileType": "game",
+  "libVersion": "3.5.0",
+  "appid": "touristappid",
+  "projectname": "hulu-bao",
+  "condition": {}
+}

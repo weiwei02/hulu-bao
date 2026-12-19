@@ -1,0 +1,21 @@
+{
+  "__version__": "1.0.6",
+  "general": {
+    "designResolution": {
+      "width": 1280,
+      "height": 720,
+      "fitWidth": true,
+      "fitHeight": true
+    }
+  },
+  "orientation": "landscape",
+  "safeArea": {
+    "width": 1120,
+    "height": 640
+  },
+  "layer": [],
+  "custom_joint_texture_layouts": [],
+  "physics": {
+    "physicsEngine": ""
+  }
+}

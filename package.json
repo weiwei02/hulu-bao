@@ -1,0 +1,14 @@
+{
+  "name": "hulu-bao",
+  "version": "0.1.0",
+  "private": true,
+  "description": "呼噜宝微信小游戏多合一平台（Cocos Creator 3.x + TypeScript + Asset Bundle 分包）",
+  "creator": {
+    "version": "3.8.3"
+  },
+  "uuid": "8f2a9c40-6b3e-4d1a-9e55-2c7b8a1d4f01",
+  "scripts": {
+    "validate:mazes": "node scripts/validate-mazes.mjs",
+    "typecheck": "tsc --noEmit"
+  }
+}
