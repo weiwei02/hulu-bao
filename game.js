@@ -4,13 +4,27 @@
 const canvas = wx.createCanvas();
 const ctx = canvas.getContext('2d');
 
-const sys = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync();
-const W = sys.windowWidth || 844;
-const H = sys.windowHeight || 390;
-const dpr = sys.pixelRatio || 2;
-canvas.width = Math.round(W * dpr);
-canvas.height = Math.round(H * dpr);
-ctx.scale(dpr, dpr);
+let W = 844;
+let H = 390;
+let dpr = 2;
+
+function syncViewport() {
+  const sys = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync();
+  W = sys.windowWidth || 844;
+  H = sys.windowHeight || 390;
+  dpr = sys.pixelRatio || 2;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+syncViewport();
+if (typeof wx.onWindowResize === 'function') {
+  wx.onWindowResize(() => {
+    syncViewport();
+    render();
+  });
+}
 
 const COLORS = {
   bgCream: '#FFF8E8',
