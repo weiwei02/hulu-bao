@@ -8,3 +8,6 @@ profiles/
 *.log
 .vscode/
 .idea/
+
+# Local WeChat DevTools private overrides (AppID, etc.)
+project.private.config.json
