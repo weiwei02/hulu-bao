@@ -1,0 +1,6 @@
+<view class="result-page" wx:if="{{caseData && summary}}">
+  <view class="card hero rank-{{summary.rank}}"><text class="badge">{{summary.wonMaze ? '破案成功！' : '差一点点！'}}</text><text class="rank-big">{{summary.rank}}</text><text class="skill-title">{{summary.skillTitle}}</text><text class="score-num">{{summary.score}} 分</text></view>
+  <view class="card stats"><view class="stat-row"><text>案件</text><text>第 {{caseData.number}} 话 · {{caseData.title}}</text></view><view class="stat-row"><text>推理失误</text><text>{{summary.deduceErrors}} 次</text></view><view class="stat-row"><text>隐藏印记</text><text>{{summary.stampsFound}} / {{summary.stampsTotal}}</text></view><view class="stat-row"><text>迷宫红薯派</text><text>{{summary.piesCollected}} / {{summary.totalPies}}</text></view></view>
+  <view class="card unlock-box" wx:if="{{newlyUnlockedTitles.length > 0}}"><text class="unlock-title">🎉 新解锁侦探手册勋章</text><text class="unlock-item" wx:for="{{newlyUnlockedTitles}}" wx:key="*this">{{item}}</text></view>
+  <view class="actions"><button class="btn-primary" bindtap="onReplay">再玩一次</button><button class="btn-secondary" bindtap="onOpenNotebook">📒 看手册</button><button class="btn-secondary" bindtap="onBackMenu">返回大厅</button></view>
+</view>

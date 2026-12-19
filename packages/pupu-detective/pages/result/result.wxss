@@ -1,0 +1,14 @@
+.result-page { min-height: 100vh; padding: 20px 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; }
+.hero { padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: linear-gradient(180deg, #FEF3C7 0%, #FFFFFF 100%); }
+.hero.rank-S { background: linear-gradient(180deg, #FDE68A 0%, #FFFBEB 100%); }
+.hero.rank-A { background: linear-gradient(180deg, #DCFCE7 0%, #FFFFFF 100%); }
+.badge { font-size: 13px; font-weight: 800; color: #B45309; }
+.rank-big { font-size: 64px; font-weight: 900; line-height: 1; color: #D97706; }
+.skill-title { font-size: 18px; font-weight: 800; text-align: center; }
+.score-num { font-size: 20px; font-weight: 700; color: #5C4033; }
+.stats { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.stat-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
+.unlock-box { padding: 16px 18px; background: #FFFBEB; border: 2px solid #F59E0B; display: flex; flex-direction: column; gap: 6px; }
+.unlock-title { font-size: 15px; font-weight: 800; color: #B45309; }
+.unlock-item { font-size: 14px; font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }

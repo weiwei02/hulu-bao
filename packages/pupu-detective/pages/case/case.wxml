@@ -1,0 +1,36 @@
+<view class="case-page" wx:if="{{caseData && session}}">
+  <view class="card intro-card" wx:if="{{session.stage === 'intro'}}">
+    <text class="intro-badge">第 {{caseData.number}} 话</text>
+    <text class="intro-title">{{caseData.title}}</text>
+    <view class="dialog-box" wx:for="{{caseData.introLines}}" wx:key="*this"><text class="dialog-text">{{item}}</text></view>
+    <button class="btn-primary intro-btn" bindtap="onStartInvestigate">开始现场搜证</button>
+  </view>
+  <block wx:if="{{session.stage === 'investigate'}}">
+    <view class="status-bar card"><text>📸 线索 {{session.foundClues.length}}/{{caseData.clues.length}}</text><text>🐾 隐藏印记 {{session.foundStamps.length}}/{{caseData.stamps.length}}</text></view>
+    <view class="scene card" style="background: linear-gradient(180deg, {{caseData.sceneTheme.sky}} 0%, {{caseData.sceneTheme.wall}} 60%, {{caseData.sceneTheme.floor}} 60%, {{caseData.sceneTheme.floor}} 100%);">
+      <view class="flash-mask" wx:if="{{flash}}"></view>
+      <text class="scene-hint">点击发光线索拍照取证 · 留意角落里的小印记</text>
+      <view wx:for="{{cluesView}}" wx:key="id" class="hotspot clue {{item.found ? 'found' : ''}}" style="left: {{item.x}}%; top: {{item.y}}%;" bindtap="onTapClue" data-id="{{item.id}}">
+        <text class="spot-icon">{{item.icon}}</text><text class="spot-tag" wx:if="{{item.found}}">✓</text>
+      </view>
+      <view wx:for="{{stampsView}}" wx:key="id" class="hotspot stamp {{item.found ? 'found' : ''}}" style="left: {{item.x}}%; top: {{item.y}}%;" bindtap="onTapStamp" data-id="{{item.id}}"><text>🐾</text></view>
+    </view>
+    <view class="feedback-bar" wx:if="{{feedback}}">{{feedback}}</view>
+    <view class="card panel">
+      <text class="panel-title">证人询问</text>
+      <view class="witness-row"><button wx:for="{{caseData.witnesses}}" wx:key="id" class="btn-secondary witness-btn" bindtap="onAskWitness" data-id="{{item.id}}">{{item.icon}} {{item.name}}</button></view>
+      <view class="quote" wx:if="{{witnessQuote}}">{{witnessQuote}}</view>
+    </view>
+    <view class="card panel">
+      <text class="panel-title">证物袋</text>
+      <view class="clue-list"><view class="clue-item" wx:for="{{cluesView}}" wx:key="id"><text class="clue-name">{{item.found ? item.icon + ' ' + item.name : '❓ 未发现线索'}}</text><text class="clue-desc" wx:if="{{item.found}}">{{item.desc}}</text></view></view>
+      <button class="btn-primary next-btn {{canDeduce ? '' : 'disabled'}}" bindtap="onGoDeduce">{{canDeduce ? '线索集齐！开始推理 →' : '请先拍齐全部线索'}}</button>
+    </view>
+  </block>
+  <view class="card deduce-card" wx:if="{{session.stage === 'deduce' || session.stage === 'maze'}}">
+    <text class="intro-badge">推理时刻</text>
+    <text class="deduce-prompt">{{caseData.deduction.prompt}}</text>
+    <view class="options"><button wx:for="{{caseData.deduction.options}}" wx:key="id" class="option-btn" bindtap="onPickOption" data-id="{{item.id}}">{{item.label}}</button></view>
+    <view class="deduce-msg" wx:if="{{deduceMessage}}">{{deduceMessage}}</view>
+  </view>
+</view>
