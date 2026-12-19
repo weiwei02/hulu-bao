@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/hub/hub",
+    "pages/profile/profile"
+  ],
+  "subpackages": [
+    {
+      "root": "packages/pupu-detective",
+      "name": "pupu-detective",
+      "pages": [
+        "pages/menu/menu",
+        "pages/case/case",
+        "pages/maze/maze",
+        "pages/result/result",
+        "pages/notebook/notebook"
+      ]
+    }
+  ],
+  "window": {
+    "navigationBarTitleText": "呼噜宝游戏盒",
+    "navigationBarBackgroundColor": "#FFF6E5",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FFF6E5",
+    "pageOrientation": "auto"
+  },
+  "resizable": true,
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
