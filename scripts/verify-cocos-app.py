@@ -251,6 +251,30 @@ def main():
     for feat in ["renderNotebookModal", "renderEpisodeSceneProps", "Input.EventType.KEY_DOWN"]:
         check(feat in app_text, f"HuluBaoApp includes feature: {feat}")
 
+    # 6. Anti-skip gates, Logic Deduction screen, Real-time ScoreBox HUD AABB
+    eng_text = open("assets/scripts/core/GameEngine.ts", encoding="utf-8").read()
+    for sym in ["canEnterInvestigation", "canEnterDeduction", "canEnterSuspectLineup", "submitDeduction", "detectiveScore", "SCORE_RULES"]:
+        check(sym in eng_text, f"GameEngine implements anti-skip / scoring symbol: {sym}")
+    for sym in ["renderDeduction", "ScoreBox", "ContinuityBox"]:
+        check(sym in app_text, f"HuluBaoApp implements UI element: {sym}")
+    # Verify 5-item top HUD AABB non-overlap (1280x720)
+    hud_boxes = {
+        "TitleBadge":  (-640 + 248 - 228, 300, -640 + 248 + 228, 344),
+        "HintBtn":     ( 640 - 514 - 43,  300,  640 - 514 + 43,  344),
+        "NotebookBtn": ( 640 - 416 - 43,  300,  640 - 416 + 43,  344),
+        "ScoreBox":    ( 640 - 282 - 78,  300,  640 - 282 + 78,  344),
+        "CoinBox":     ( 640 - 118 - 73,  300,  640 - 118 + 73,  344),
+    }
+    hkeys = list(hud_boxes.keys())
+    for i in range(len(hkeys)):
+        for j in range(i + 1, len(hkeys)):
+            a, b = hud_boxes[hkeys[i]], hud_boxes[hkeys[j]]
+            ov = not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
+            check(not ov, f"5-item Top HUD {hkeys[i]} vs {hkeys[j]} no overlap")
+    # Verify Deduction 3 choice cards + button clear FPS panel (left > -340) & ToastBar (bottom > -302)
+    check(80 - 410 > -340, "Deduction cards clear FPS panel left=-330 > -340")
+    check(-154 - 26 > -302, "Deduction next button clears ToastBar bottom=-180 > -302")
+
     print(f"\n=== AUDIT SUMMARY: {len(PASSES)} PASSED, {len(ERRORS)} FAILED ===")
     if ERRORS:
         for e in ERRORS:

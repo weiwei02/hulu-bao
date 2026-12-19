@@ -42,6 +42,18 @@ export interface EpisodeSuspect {
   exoneration: string;
 }
 
+export interface EpisodeDeductionOption {
+  id: string;
+  text: string;
+  ok: boolean;
+  msg: string;
+}
+
+export interface EpisodeDeduction {
+  question: string;
+  options: EpisodeDeductionOption[];
+}
+
 export interface EpisodeContraEvidence {
   clueId: string;
   label: string;
@@ -78,6 +90,8 @@ export interface EpisodeDef {
   suspects: EpisodeSuspect[];
   culpritName: string;
   culpritKey: CharacterSpriteKey;
+  deduction: EpisodeDeduction;
+  continuityTease: string;
   contraRounds: EpisodeContraRound[];
   maze: EpisodeMaze;
   fragment: string;
@@ -252,6 +266,30 @@ export const EPISODES: EpisodeDef[] = [
       { key: 'char_thief', name: '怪盗 U', trait: '黑皮鞋沾白面粉 · 手托酥派', isCulprit: true, exoneration: '' },
       { key: 'char_brown', name: '小熊布朗', trait: '光脚小熊爪 · 随行助手', isCulprit: false, exoneration: '小熊布朗一直和呼噜宝在事务所记笔记，有完整不在场证明！' },
     ],
+    deduction: {
+      question: '综合 3 条证言与 3 件现场物证，哪条推理链能无懈可击地指向唯一真凶？',
+      options: [
+        {
+          id: 'ep1_d1',
+          text: '地上有白色四趾动物爪印，所以一定是光脚动物进屋偷走了紫薯派。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：爪印只是打翻面粉后的旧痕迹，真正关键的是面粉里的「U」字紫卡和未公开细节说漏嘴！',
+        },
+        {
+          id: 'ep1_d2',
+          text: '老板从未公开「紫薯馅」和「蓝丝带」，但有人证言说漏了这两项，且面粉里掉了专属「U」字紫卡！',
+          ok: true,
+          msg: '推理成立（+25 推理分）！只有亲手拆盒偷派的怪盗 U 才知道未公开内馅与丝带，还遗落了紫卡！',
+        },
+        {
+          id: 'ep1_d3',
+          text: '因为面包屋老板最早到店，所以他最有作案时间，属于监守自盗。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：老板是报案受害者且面粉袋旁留的是「U」字紫卡，不能单凭到店时间乱猜！',
+        },
+      ],
+    },
+    continuityTease: '下话衔接：怪盗 U 被夺回紫薯派后扬言还会再来，次日清晨小镇邮筒竟真的出现了署名「U」的匿名预告函……',
     contraRounds: [
       {
         statement: '「嘻嘻，我根本没进过面包屋，你们丢了什么我一无所知！再说紫薯泥馅太甜了，我才不稀罕！」',
@@ -311,6 +349,30 @@ export const EPISODES: EpisodeDef[] = [
       { key: 'char_brown', name: '小熊布朗', trait: '灰蓝格纹帽 · 笔记本', isCulprit: false, exoneration: '布朗戴灰蓝格纹帽、拿笔记本而非复古相机，也没有绿星斗篷扣！' },
       { key: 'char_apprentice', name: '见习小助手', trait: '棕色贝雷帽 · 浅蓝领巾 · 相机 · 绿星扣', isCulprit: true, exoneration: '' },
     ],
+    deduction: {
+      question: '为什么这封匿名预告函不是怪盗 U 所写，而是另有其人？',
+      options: [
+        {
+          id: 'ep2_d1',
+          text: '因为信封上写着「U」，所以一定是怪盗 U 昨晚偷偷来过商业街。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：单凭信封署名会中圈套！请核对小黄鸭目击的衣着、车把挂牌和邮筒草稿！',
+        },
+        {
+          id: 'ep2_d2',
+          text: '小黄鸭目击棕色贝雷帽与相机，车把绿星挂牌与邮筒内带绿星印章的「实战演练稿」三证合一！',
+          ok: true,
+          msg: '推理成立（+25 推理分）！衣着目击 + 专属绿星挂牌 + 署名演练稿，直接锁定见习小助手！',
+        },
+        {
+          id: 'ep2_d3',
+          text: '汪汪警官一直在邮筒旁巡逻，所以一定顺手把预告函塞进了邮筒。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：警官穿深蓝警服且没有相机和绿星挂牌，与目击和物证完全不符！',
+        },
+      ],
+    },
+    continuityTease: '下话衔接：演练风波刚平息，助手提醒「真怪盗 U 随时可能潜入事务所」，紧张的布朗当晚悄悄动了保险柜钥匙……',
     contraRounds: [
       {
         statement: '「呼噜宝前辈，我今天一直在广场练摄影，根本没来过商业街，更没靠近过蓝色邮筒！」',
@@ -370,6 +432,30 @@ export const EPISODES: EpisodeDef[] = [
       { key: 'char_apprentice', name: '见习小助手', trait: '背相机的人类少年', isCulprit: false, exoneration: '见习小助手没有深棕色熊毛，也没有进过清晨七点的事务所！' },
       { key: 'char_brown', name: '小熊布朗', trait: '深棕熊毛 · 手持笔记本与铅笔', isCulprit: true, exoneration: '' },
     ],
+    deduction: {
+      question: '事务所保险柜钥匙不翼而飞，3 件物证共同指向谁在早 7 点动过钥匙？',
+      options: [
+        {
+          id: 'ep3_d1',
+          text: '早 7 点停摆闹钟旁留着深棕色熊毛，且「防怪盗先转移钥匙」便条的撕口与随身笔记本缺页严丝合缝！',
+          ok: true,
+          msg: '推理成立（+25 推理分）！深棕熊毛排除其他角色，撕页缺口物理吻合，精准锁定小熊布朗！',
+        },
+        {
+          id: 'ep3_d2',
+          text: '因为书架玻璃瓶没碎，说明是身手矫健的怪盗 U 飞檐走壁偷走了钥匙。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：怪盗 U 不会留下深棕色熊毛，更不会写「防怪盗，先转移钥匙」的铅笔便条！',
+        },
+        {
+          id: 'ep3_d3',
+          text: '档案柜的锁没被撬坏，说明钥匙根本没丢，只是呼噜宝自己记错了。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：闹钟停在 7 点、熊毛和撕页便条都证明有人在早 7 点主动转移了钥匙！',
+        },
+      ],
+    },
+    continuityTease: '下话衔接：保险柜钥匙物归原主后，面包屋老板为答谢侦探通宵赶工，次日反锁的面包屋竟再度离奇丢派……',
     contraRounds: [
       {
         statement: '「呼噜宝先生，我早上七点只是在窗边看书，根本没靠近过书架，也没碰过上面的东西！」',
@@ -421,6 +507,30 @@ export const EPISODES: EpisodeDef[] = [
       { key: 'char_apprentice', name: '见习小助手', trait: '穿棕色系带短靴', isCulprit: false, exoneration: '见习小助手穿棕色短靴，同样不可能留下光脚爪印！' },
       { key: 'char_baker', name: '面包屋老板', trait: '反锁屋内 · 光脚大圆爪', isCulprit: true, exoneration: '' },
     ],
+    deduction: {
+      question: '门窗从内反锁且毫无撬痕，为什么只有一人可能制造了深夜面包屋的脚印与木勺痕迹？',
+      options: [
+        {
+          id: 'ep4_d1',
+          text: '反锁密室排除了所有外人，地板大型赤脚四趾爪印与洗净新木勺上的大爪垫粉痕，只能是屋内独居者梦游所留！',
+          ok: true,
+          msg: '推理成立（+25 推理分）！密室物理封闭 + 排除穿鞋者与小爪布朗 + 崭新木勺上的大爪垫粉痕，直指面包屋老板！',
+        },
+        {
+          id: 'ep4_d2',
+          text: '因为第 1 话是怪盗 U 偷的紫薯派，所以这次肯定还是怪盗 U 翻窗进来偷的。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：不能靠惯性思维猜！门窗从内反锁无撬痕，且怪盗 U 穿黑皮鞋不可能留下大型赤脚爪印！',
+        },
+        {
+          id: 'ep4_d3',
+          text: '小熊布朗也是光脚动物，所以一定是布朗半夜溜进面包屋偷吃了紫薯派。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：布朗整晚在事务所睡觉，且门窗从内反锁他根本进不去面包屋！',
+        },
+      ],
+    },
+    continuityTease: '下话衔接：排除了演练和梦游两场乌龙后，真正的紫色火漆「U」字预告函终于现身商业街邮筒，怪盗 U 正式宣战！',
     contraRounds: [
       {
         statement: '「不可能！我一觉睡到天亮，肯定是穿黑皮鞋的怪盗 U 溜进来偷吃的！」',
@@ -472,6 +582,30 @@ export const EPISODES: EpisodeDef[] = [
       { key: 'char_thief', name: '怪盗 U', trait: '紫黑礼帽 · 紫衬披风 · 紫色火漆', isCulprit: true, exoneration: '' },
       { key: 'char_apprentice', name: '见习小助手', trait: '浅绿斗篷 · 光手拿相机', isCulprit: false, exoneration: '见习小助手穿浅绿斗篷且光手拿相机，既无白手套也无紫色火漆！' },
     ],
+    deduction: {
+      question: '汪汪警官和怪盗 U 都戴白手套，哪项物理证据能彻底排除警官、锁定真正的预告函投递者？',
+      options: [
+        {
+          id: 'ep5_d1',
+          text: '橱窗上有白手套印，所以凡是戴白手套的人都有嫌疑，只能二选一碰运气。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：侦探绝不靠猜！仔细看橱窗白手套印旁边还粘着什么特殊残留物！',
+        },
+        {
+          id: 'ep5_d2',
+          text: '小黄鸭目击紫黑高帽披风，且橱窗白手套印旁粘着与邮筒预告函同源的「紫色火漆屑」，彻底排除不用紫火漆的警官！',
+          ok: true,
+          msg: '推理成立（+25 推理分）！装束目击 + 紫火漆屑成分交叉印证，铁证锁定怪盗 U！',
+        },
+        {
+          id: 'ep5_d3',
+          text: '见习小助手第 2 话搞过一次演练，所以这次邮筒里的预告函肯定还是他写的。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：助手第 2 话用的是绿星印章草稿，不会使用紫色火漆，更没有紫黑高帽与披风！',
+        },
+      ],
+    },
+    continuityTease: '下话衔接：第 5 话截住的只是怪盗 U 留下的诱饵线索，他趁夜潜入事务所留下防盗提醒信，终极对决即将打响！',
     contraRounds: [
       {
         statement: '「嘻嘻，那封信说不定又是见习小助手恶作剧，我根本没来过商业街！」',
@@ -523,6 +657,30 @@ export const EPISODES: EpisodeDef[] = [
       { key: 'char_brown', name: '小熊布朗', trait: '呼噜宝的好搭档', isCulprit: false, exoneration: '布朗陪你一路侦破 6 个案件，一直在你身边！' },
       { key: 'char_thief', name: '怪盗 U', trait: '嘴硬心软 · 紫金「U」字火漆', isCulprit: true, exoneration: '' },
     ],
+    deduction: {
+      question: '第 6 话终极谜案中，事务所闹钟再次停在 7 点，凭什么能断定这次不是布朗而是怪盗 U？',
+      options: [
+        {
+          id: 'ep6_d1',
+          text: '因为第 3 话闹钟停在 7 点是布朗干的，所以这次一定还是布朗在藏东西。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：看清闹钟表面的紫金「U」字贴纸和盆栽里的紫火漆信！这次和第 3 话完全不同！',
+        },
+        {
+          id: 'ep6_d2',
+          text: '闹钟贴有紫金「U」字贴纸，盆栽藏有「U」字紫火漆防盗提醒信并点出后门插销松动，正是怪盗 U 的华丽挑战！',
+          ok: true,
+          msg: '推理成立（+25 推理分）！专属「U」字贴纸 + 紫火漆防盗信，完美揭开终极篇真相！',
+        },
+        {
+          id: 'ep6_d3',
+          text: '窗边玻璃罐碎了一角，说明是风把窗户吹开导致的意外，根本没有人潜入。',
+          ok: false,
+          msg: '推理有误（-15 推理分）：风不可能把闹钟调回 7 点贴上「U」字贴纸，更不可能在盆栽里放紫火漆信！',
+        },
+      ],
+    },
+    continuityTease: '第一季圆满收官：6 块「幸福胡萝卜」碎片全部集齐，小镇安防全面升级，呼噜宝与怪盗 U 约定下一季再战！',
     contraRounds: [
       {
         statement: '「哼，我只是爱捣乱的怪盗，才没有和你们定什么七点钟的约定！」',

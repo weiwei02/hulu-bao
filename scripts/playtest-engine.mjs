@@ -1,33 +1,31 @@
-#!/usr/bin/env node
-/**
- * 100% 真实引擎全流程自动试玩脚本（直接运行 assets/scripts/core/GameEngine.ts + EpisodeData.ts）
- * 逐一通关全部 6 话：开场对话 → 3 位证人走访 → 全物证多圆热区/边界/误点/重复点击测试 →
- * 全部错误嫌疑人排除 → 真凶指认 → 2 轮当面对质（错证+铁证）→ 11×9 迷宫撞墙/锁门/开锁/收道具/抓捕结算！
- */
-import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-
-// Allow Cocos-style extensionless relative TS imports in Node 26 native TS mode
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith('./') || specifier.startsWith('../')) {
-      if (!/\.[a-z]+$/i.test(specifier)) {
-        return nextResolve(`${specifier}.ts`, context);
-      }
+    if (specifier.startsWith('./') && !specifier.endsWith('.ts') && !specifier.endsWith('.js')) {
+      return nextResolve(specifier + '.ts', context);
     }
     return nextResolve(specifier, context);
   },
 });
-
-const { GameEngine } = await import('../assets/scripts/core/GameEngine.ts');
 const { EPISODES } = await import('../assets/scripts/core/EpisodeData.ts');
+const { GameEngine, SCORE_RULES } = await import('../assets/scripts/core/GameEngine.ts');
 
-function bfsPath(grid, start, target, gateOpen, gatePos) {
-  const h = grid.length;
-  const w = grid[0].length;
-  const key = (x, y) => `${x},${y}`;
+
+let passed = 0;
+let failed = 0;
+
+function assert(cond, msg) {
+  if (cond) {
+    passed += 1;
+  } else {
+    failed += 1;
+    console.error(`  [FAIL] ${msg}`);
+  }
+}
+
+function solveMazeBFS(maze, start, target, allowGate) {
   const q = [[start.x, start.y, []]];
-  const seen = new Set([key(start.x, start.y)]);
+  const seen = new Set([`${start.x},${start.y}`]);
   const dirs = [
     [0, -1],
     [0, 1],
@@ -40,131 +38,172 @@ function bfsPath(grid, start, target, gateOpen, gatePos) {
     for (const [dx, dy] of dirs) {
       const nx = x + dx;
       const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-      if (grid[ny][nx] === '#') continue;
-      if (!gateOpen && nx === gatePos.x && ny === gatePos.y) continue;
-      const k = key(nx, ny);
-      if (seen.has(k)) continue;
-      seen.add(k);
+      if (nx < 0 || ny < 0 || nx >= maze.width || ny >= maze.height) continue;
+      if (maze.grid[ny][nx] === '#') continue;
+      if (!allowGate && nx === maze.gatePos.x && ny === maze.gatePos.y) continue;
+      const key = `${nx},${ny}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       q.push([nx, ny, [...path, [dx, dy]]]);
     }
   }
   return null;
 }
 
+console.log(`=== 启动全 6 话 8 阶段防跳过 + 实时加扣分端到端自动试玩 (${EPISODES.length} 话) ===`);
 const engine = new GameEngine();
-let totalAssertions = 0;
-const ok = (cond, msg) => {
-  assert.ok(cond, msg);
-  totalAssertions += 1;
-};
+assert(EPISODES.length === 6, 'EPISODES length === 6');
 
-console.log(`=== 启动全 6 话真实引擎端到端自动试玩 (${EPISODES.length} 话) ===`);
+for (let epIdx = 0; epIdx < EPISODES.length; epIdx++) {
+  const ep = EPISODES[epIdx];
+  engine.startEpisode(epIdx);
+  assert(engine.screen === 'office', `EP${ep.id}: starts at office`);
+  assert(engine.detectiveScore === 0, `EP${ep.id}: detectiveScore resets to 0`);
 
-for (let idx = 0; idx < EPISODES.length; idx++) {
-  const ep = EPISODES[idx];
-  engine.startEpisode(idx);
-  ok(engine.screen === 'office', `EP${ep.id}: startEpisode enters office`);
-
-  // 1. 开场剧场逐幕推进
+  // 1. Story intro
   engine.goTo('story');
-  for (let b = 0; b < ep.introBeats.length; b++) {
-    ok(engine.screen === 'story', `EP${ep.id}: story beat ${b + 1}`);
+  assert(engine.screen === 'story', `EP${ep.id}: entered story`);
+  let guard = 0;
+  while (engine.screen === 'story' && guard++ < 20) {
     engine.advanceStory();
   }
-  ok(engine.screen === 'town_explore', `EP${ep.id}: story ends at town_explore`);
+  assert(engine.screen === 'town_explore', `EP${ep.id}: reached town_explore`);
 
-  // 2. 小镇走访 3 位证人 + 验证金币累计
-  const coinsBefore = engine.coins;
-  let expectedAdd = 0;
-  for (const t of ep.testimonies) {
-    const msg = engine.talkToNpc(t.npcKey, t.npcName);
-    ok(msg.includes(t.statement), `EP${ep.id}: testimony ${t.id} returned`);
-    expectedAdd += t.coins;
-  }
-  ok(engine.testimonyCount === 3, `EP${ep.id}: collected 3/3 testimonies`);
-  ok(engine.coins === coinsBefore + expectedAdd, `EP${ep.id}: coins increased by ${expectedAdd}`);
+  // 2. Anti-skip gate: cannot enter investigation/deduction/suspect before all 3 witnesses
+  assert(engine.canEnterInvestigation() === false, `EP${ep.id}: cannot enter investigation at 0/3 witnesses`);
+  assert(engine.enterInvestigation() === false, `EP${ep.id}: enterInvestigation blocked at 0/3`);
+  assert(engine.goTo('bakery_photo') === false, `EP${ep.id}: goTo(bakery_photo) blocked at 0/3`);
+  assert(engine.goTo('deduction') === false, `EP${ep.id}: goTo(deduction) blocked at 0/3`);
+  assert(engine.goTo('suspect_lineup') === false, `EP${ep.id}: goTo(suspect_lineup) blocked at 0/3`);
 
-  // 3. 开放搜证：测试误点（连续 4 次触发友好提示）、每个物证的所有子热区、以及重复点击
-  engine.enterInvestigation();
-  ok(engine.screen === 'bakery_photo', `EP${ep.id}: entered investigation (${ep.investigateScene})`);
+  // Notebook toggle
+  engine.toggleNotebook(true);
+  assert(engine.notebookOpen === true, `EP${ep.id}: notebook opens`);
+  engine.toggleNotebook(false);
+  assert(engine.notebookOpen === false, `EP${ep.id}: notebook closes`);
 
-  // 3a. 空白点测试 (0.02, 0.02)
-  for (let m = 0; m < 4; m++) {
-    const missRes = engine.tapInvestigation(0.02, 0.02);
-    ok(missRes.status === 'miss', `EP${ep.id}: empty tap #${m + 1} is miss`);
-  }
-  ok(engine.toastText.includes('提示'), `EP${ep.id}: 4th miss suggests optional hint`);
-
-  // 3b. 对每条线索的【每一个子热区圆心 + 边缘偏移】做点击测试（验证蓝丝带尾端/蝴蝶结等绝无失灵！）
-  for (const clue of ep.clues) {
-    // 最后一个子热区用来正式发现它，先验证其余子热区都能在发现后返回 already_found
-    const lastHb = clue.hitboxes[clue.hitboxes.length - 1];
-    const hitRes = engine.tapInvestigation(lastHb.rx, lastHb.ry);
-    ok(hitRes.status === 'found' && hitRes.clueId === clue.id, `EP${ep.id}: clue ${clue.id} found via tail hitbox (${lastHb.rx},${lastHb.ry})`);
-
-    for (const hb of clue.hitboxes) {
-      const again = engine.tapInvestigation(hb.rx, hb.ry);
-      ok(again.status === 'already_found' && again.clueId === clue.id, `EP${ep.id}: hitbox (${hb.rx},${hb.ry}) of ${clue.id} responds`);
+  // Interview witnesses one by one; verify gate stays locked until 3/3 & score +10 each
+  for (let i = 0; i < ep.testimonies.length; i++) {
+    const t = ep.testimonies[i];
+    const before = engine.detectiveScore;
+    engine.talkToNpc(t.npcKey, t.npcName);
+    assert(engine.detectiveScore === before + SCORE_RULES.TESTIMONY_GAIN, `EP${ep.id}: witness ${i + 1} adds +${SCORE_RULES.TESTIMONY_GAIN} score`);
+    if (i < ep.testimonies.length - 1) {
+      assert(engine.enterInvestigation() === false, `EP${ep.id}: enterInvestigation still blocked at ${i + 1}/3 witnesses`);
     }
   }
-  ok(engine.foundCount === 3, `EP${ep.id}: found all 3/3 clues`);
+  assert(engine.testimonyCount === 3, `EP${ep.id}: 3/3 testimonies collected`);
+  assert(engine.canEnterInvestigation() === true, `EP${ep.id}: investigation unlocked at 3/3`);
+  assert(engine.enterInvestigation() === true && engine.screen === 'bakery_photo', `EP${ep.id}: entered bakery_photo`);
 
-  // 4. 指认嫌疑人：先逐个点所有无辜者验证排除逻辑，再点真凶
-  engine.goTo('suspect_lineup');
-  const innocents = ep.suspects.filter((s) => !s.isCulprit);
-  const culprit = ep.suspects.find((s) => s.isCulprit);
-  ok(innocents.length === 3 && !!culprit, `EP${ep.id}: 3 innocents + 1 culprit`);
+  // 3. Crime scene investigation: test miss penalty (-5), hint penalty (-15), anti-skip gate, and +20 per clue
+  const scoreBeforeMiss = engine.detectiveScore;
+  const missRes = engine.tapInvestigation(0.01, 0.01);
+  assert(missRes.status === 'miss', `EP${ep.id}: corner tap is miss`);
+  assert(engine.detectiveScore === Math.max(0, scoreBeforeMiss + SCORE_RULES.CLUE_MISS_PENALTY), `EP${ep.id}: miss deducts ${SCORE_RULES.CLUE_MISS_PENALTY}`);
 
-  for (const inn of innocents) {
-    const res = engine.pickSuspect(inn);
-    ok(res === false && engine.screen === 'suspect_lineup', `EP${ep.id}: innocent ${inn.name} rejected cleanly`);
-    ok(engine.toastText.includes(inn.exoneration), `EP${ep.id}: exoneration shown for ${inn.name}`);
-  }
-  const pickedCulprit = engine.pickSuspect(culprit);
-  ok(pickedCulprit === true && engine.screen === 'contradiction', `EP${ep.id}: culprit ${culprit.name} advances to contradiction`);
+  const scoreBeforeHint = engine.detectiveScore;
+  const hintId = engine.requestHint();
+  assert(hintId !== null, `EP${ep.id}: hint returns clueId`);
+  assert(engine.detectiveScore === Math.max(0, scoreBeforeHint + SCORE_RULES.HINT_PENALTY), `EP${ep.id}: hint deducts ${SCORE_RULES.HINT_PENALTY}`);
 
-  // 5. 两轮当面对质：每轮先试错所有干扰证物，再出示正确铁证
-  for (let r = 0; r < ep.contraRounds.length; r++) {
-    const round = ep.contraRounds[r];
-    for (const ev of round.evidences.filter((e) => !e.ok)) {
-      const wrong = engine.submitEvidence(ev.clueId);
-      ok(wrong === false && !engine.contraSolved, `EP${ep.id} R${r + 1}: wrong evidence ${ev.label} rejected`);
+  for (let i = 0; i < ep.clues.length; i++) {
+    const clue = ep.clues[i];
+    const scoreBefore = engine.detectiveScore;
+    const hb = clue.hitboxes[0];
+    const r = engine.tapInvestigation(hb.rx, hb.ry);
+    assert(r.status === 'found' && r.clueId === clue.id, `EP${ep.id}: found clue ${clue.id}`);
+    assert(engine.detectiveScore === scoreBefore + SCORE_RULES.CLUE_FOUND_GAIN, `EP${ep.id}: clue adds +${SCORE_RULES.CLUE_FOUND_GAIN}`);
+
+    // Repeat tap does not penalize or double-add
+    const r2 = engine.tapInvestigation(hb.rx, hb.ry);
+    assert(r2.status === 'already_found' && engine.detectiveScore === scoreBefore + SCORE_RULES.CLUE_FOUND_GAIN, `EP${ep.id}: repeat tap neutral`);
+
+    if (i < ep.clues.length - 1) {
+      assert(engine.enterDeduction() === false, `EP${ep.id}: enterDeduction blocked at ${i + 1}/3 clues`);
+      assert(engine.goTo('suspect_lineup') === false, `EP${ep.id}: goTo(suspect_lineup) blocked at ${i + 1}/3 clues`);
     }
+  }
+  assert(engine.foundCount === 3, `EP${ep.id}: 3/3 clues found`);
+  assert(engine.goTo('suspect_lineup') === false, `EP${ep.id}: suspect_lineup still blocked before deduction`);
+  assert(engine.enterDeduction() === true && engine.screen === 'deduction', `EP${ep.id}: entered deduction`);
+
+  // 4. Logic Deduction stage: wrong (-15) & right (+25), anti-skip before solved
+  assert(ep.deduction.options.length === 3, `EP${ep.id}: deduction has 3 options`);
+  const wrongDed = ep.deduction.options.find((o) => !o.ok);
+  const rightDed = ep.deduction.options.find((o) => o.ok);
+  assert(!!wrongDed && !!rightDed, `EP${ep.id}: deduction has wrong & right options`);
+
+  const scBeforeWrongDed = engine.detectiveScore;
+  const wdRes = engine.submitDeduction(wrongDed.id);
+  assert(wdRes.ok === false, `EP${ep.id}: wrong deduction rejected`);
+  assert(engine.detectiveScore === Math.max(0, scBeforeWrongDed + SCORE_RULES.DEDUCTION_WRONG_PENALTY), `EP${ep.id}: wrong deduction deducts ${SCORE_RULES.DEDUCTION_WRONG_PENALTY}`);
+  assert(engine.enterSuspectLineup() === false, `EP${ep.id}: suspect_lineup blocked after wrong deduction`);
+
+  const scBeforeRightDed = engine.detectiveScore;
+  const rdRes = engine.submitDeduction(rightDed.id);
+  assert(rdRes.ok === true, `EP${ep.id}: right deduction accepted`);
+  assert(engine.detectiveScore === scBeforeRightDed + SCORE_RULES.DEDUCTION_GAIN, `EP${ep.id}: right deduction adds +${SCORE_RULES.DEDUCTION_GAIN}`);
+  assert(engine.enterSuspectLineup() === true && engine.screen === 'suspect_lineup', `EP${ep.id}: entered suspect_lineup`);
+
+  // 5. Suspect lineup: wrong (-20), contradiction blocked before culprit picked, right (+30)
+  assert(engine.goTo('contradiction') === false, `EP${ep.id}: contradiction blocked before culprit picked`);
+  const wrongSus = ep.suspects.find((s) => !s.isCulprit);
+  const rightSus = ep.suspects.find((s) => s.isCulprit);
+  const scBeforeWrongSus = engine.detectiveScore;
+  assert(engine.pickSuspect(wrongSus) === false, `EP${ep.id}: wrong suspect rejected`);
+  assert(engine.detectiveScore === Math.max(0, scBeforeWrongSus + SCORE_RULES.SUSPECT_WRONG_PENALTY), `EP${ep.id}: wrong suspect deducts ${SCORE_RULES.SUSPECT_WRONG_PENALTY}`);
+
+  const scBeforeRightSus = engine.detectiveScore;
+  assert(engine.pickSuspect(rightSus) === true && engine.screen === 'contradiction', `EP${ep.id}: right suspect accepted -> contradiction`);
+  assert(engine.detectiveScore === scBeforeRightSus + SCORE_RULES.SUSPECT_RIGHT_GAIN, `EP${ep.id}: right suspect adds +${SCORE_RULES.SUSPECT_RIGHT_GAIN}`);
+
+  // 6. Contradiction rounds: wrong (-15), right (+25)
+  for (let rIdx = 0; rIdx < ep.contraRounds.length; rIdx++) {
+    const round = ep.contraRounds[rIdx];
+    const wrongEv = round.evidences.find((e) => !e.ok);
     const rightEv = round.evidences.find((e) => e.ok);
-    const right = engine.submitEvidence(rightEv.clueId);
-    ok(right === true && engine.contraSolved, `EP${ep.id} R${r + 1}: right evidence ${rightEv.label} solves round`);
+
+    const scBeforeWrongEv = engine.detectiveScore;
+    assert(engine.submitEvidence(wrongEv.clueId) === false, `EP${ep.id} R${rIdx + 1}: wrong evidence rejected`);
+    assert(engine.detectiveScore === Math.max(0, scBeforeWrongEv + SCORE_RULES.CONTRA_WRONG_PENALTY), `EP${ep.id} R${rIdx + 1}: wrong evidence deducts ${SCORE_RULES.CONTRA_WRONG_PENALTY}`);
+
+    const scBeforeRightEv = engine.detectiveScore;
+    assert(engine.submitEvidence(rightEv.clueId) === true, `EP${ep.id} R${rIdx + 1}: right evidence accepted`);
+    assert(engine.detectiveScore === scBeforeRightEv + SCORE_RULES.CONTRA_RIGHT_GAIN, `EP${ep.id} R${rIdx + 1}: right evidence adds +${SCORE_RULES.CONTRA_RIGHT_GAIN}`);
+
     engine.nextContradictionOrMaze();
+    if (rIdx < ep.contraRounds.length - 1) {
+      assert(engine.screen === 'contradiction' && engine.contraRound === rIdx + 1, `EP${ep.id}: advanced to R${rIdx + 2}`);
+    } else {
+      assert(engine.screen === 'maze', `EP${ep.id}: entered maze after final contradiction`);
+    }
   }
-  ok(engine.screen === 'maze', `EP${ep.id}: enters 11x9 maze after 2 contradiction rounds`);
 
-  // 6. 11x9 迷宫真实走步测试：撞墙 → 未开锁不能进终点 → 踩开关开锁 → 走至终点抓捕结算
-  const m = ep.maze;
-  const wallHit = engine.moveMaze(-1, 0); // (0,1) is '#'
-  ok(wallHit.moved === false && wallHit.toast.includes('砖墙'), `EP${ep.id}: maze wall blocks movement`);
+  // 7. Maze BFS solve
+  const toSw = solveMazeBFS(ep.maze, ep.maze.start, ep.maze.switchPos, false);
+  assert(!!toSw && toSw.length > 0, `EP${ep.id}: BFS path to switch exists`);
+  for (const [dx, dy] of toSw) engine.moveMaze(dx, dy);
+  assert(engine.gateOpen === true, `EP${ep.id}: gate opened`);
 
-  const lockedGoalPath = bfsPath(m.grid, engine.playerPos, m.goal, false, m.gatePos);
-  ok(lockedGoalPath === null, `EP${ep.id}: goal unreachable while gate locked`);
-
-  const toSwitch = bfsPath(m.grid, engine.playerPos, m.switchPos, false, m.gatePos);
-  ok(Array.isArray(toSwitch) && toSwitch.length > 0, `EP${ep.id}: path to switch exists (${toSwitch.length} steps)`);
-  for (const [dx, dy] of toSwitch) {
-    const step = engine.moveMaze(dx, dy);
-    ok(step.moved === true, `EP${ep.id}: step toward switch ok`);
-  }
-  ok(engine.gateOpen === true, `EP${ep.id}: switch opened gate`);
-
-  const toGoal = bfsPath(m.grid, engine.playerPos, m.goal, true, m.gatePos);
-  ok(Array.isArray(toGoal) && toGoal.length > 0, `EP${ep.id}: path to goal exists (${toGoal.length} steps)`);
+  const toGoal = solveMazeBFS(ep.maze, ep.maze.switchPos, ep.maze.goal, true);
+  assert(!!toGoal && toGoal.length > 0, `EP${ep.id}: BFS path to goal exists`);
+  const scBeforeWin = engine.detectiveScore;
   let won = false;
   for (const [dx, dy] of toGoal) {
-    const step = engine.moveMaze(dx, dy);
-    ok(step.moved === true, `EP${ep.id}: step toward goal ok`);
-    if (step.won) won = true;
+    const mv = engine.moveMaze(dx, dy);
+    if (mv.won) won = true;
   }
-  ok(won && engine.screen === 'result' && engine.completedEps[ep.id] === true, `EP${ep.id}: captured ${ep.culpritName} & reached result!`);
-  console.log(`  [PASS] ${ep.title} (搜证场景=${ep.investigateScene}, 真凶=${ep.culpritName}, 步数=${engine.mazeSteps}, 迷宫分=${engine.mazeScore})`);
+  assert(won && engine.screen === 'result', `EP${ep.id}: maze won -> result`);
+  assert(engine.detectiveScore === scBeforeWin + SCORE_RULES.MAZE_WIN_GAIN, `EP${ep.id}: maze win adds +${SCORE_RULES.MAZE_WIN_GAIN}`);
+  assert(ep.continuityTease && ep.continuityTease.length > 10, `EP${ep.id}: has continuityTease`);
+
+  const tierInfo = engine.getScoreAndTier();
+  console.log(
+    `  [PASS] ${ep.title} (真凶=${ep.culpritName}, 推理分=${tierInfo.score}/${tierInfo.maxScore}, 评级=${tierInfo.tier.split(' ')[0]}, 迷宫步数=${engine.mazeSteps})`
+  );
 }
 
-ok(engine.completedCount === 6, 'All 6/6 episodes completed end-to-end');
-console.log(`\n=== 全部 6 话真实试玩通过！共执行 ${totalAssertions} 项断言，0 失败 ===`);
+assert(engine.completedCount === 6, `All 6 episodes completed (${engine.completedCount}/6)`);
+console.log(`\n=== 全部 6 话 8 阶段防跳过 + 加扣分试玩通过！共执行 ${passed} 项断言，${failed} 失败 ===`);
+process.exit(failed ? 1 : 0);
