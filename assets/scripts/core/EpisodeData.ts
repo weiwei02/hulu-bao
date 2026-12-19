@@ -131,8 +131,8 @@ const TOWN_WINDOW_HITBOXES: ClueHitbox[] = [
 
 // ===== 3. 侦探事务所（office_comic.jpg）像素级多圆热区 =====
 const OFFICE_ARCHIVE_HITBOXES: ClueHitbox[] = [
-  { rx: 0.86, ry: 0.08, r: 0.09 },  // 书架顶层棕色档案箱
-  { rx: 0.92, ry: 0.08, r: 0.08 },  // 档案箱右侧
+  { rx: 0.82, ry: 0.09, r: 0.075 }, // 书架顶层棕色档案箱左侧（避开右上金币栏）
+  { rx: 0.86, ry: 0.12, r: 0.065 }, // 档案箱下沿
 ];
 
 const OFFICE_CLOCK_HITBOXES: ClueHitbox[] = [
