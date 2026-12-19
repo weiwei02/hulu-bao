@@ -240,15 +240,18 @@ def main():
     verify_causal_logic(ep_text, eng_text, app_text)
     verify_layout()
     verify_static(ep_text, app_text)
-    # 5. Maze zero-text & vector icon rendering check + Notebook & SceneProps
+    # 5. 30-Game PuzzleCatalog + PuzzleRenderer zero-text vector icons + Playground audit
     app_text = open("assets/scripts/HuluBaoApp.ts", encoding="utf-8").read()
-    rm_s = app_text.find("private renderMaze()")
-    rm_e = app_text.find("private spawnMazeSprite(")
-    rm_body = app_text[rm_s:rm_e] if rm_s != -1 and rm_e != -1 else ""
-    check(rm_s != -1 and "createWorldLabel" not in rm_body, "Maze board has ZERO Chinese text labels inside tiles")
-    for sym in ["drawSwitchIcon", "drawGateIcon", "drawPie", "drawStar", "MazeLegend"]:
-        check(sym in rm_body, f"Maze renders vector icon/legend: {sym}")
-    for feat in ["renderNotebookModal", "renderEpisodeSceneProps", "Input.EventType.KEY_DOWN"]:
+    cat_text = open("assets/scripts/core/PuzzleCatalog.ts", encoding="utf-8").read()
+    ren_text = open("assets/scripts/PuzzleRenderer.ts", encoding="utf-8").read()
+    rm_s = ren_text.find("function renderMazeBoard(")
+    rm_e = ren_text.find("function renderSpotOdd(")
+    rm_body = ren_text[rm_s:rm_e] if rm_s != -1 and rm_e != -1 else ""
+    check(rm_s != -1 and "createLabel" not in rm_body, "Maze board has ZERO Chinese text labels inside tiles")
+    check("drawClueIcon(" in ren_text and "renderFartTiming(" in ren_text, "PuzzleRenderer implements vector icons & 呼噜宝噗噗绝技")
+    catalog_types = re.findall(r"\{\s*type:\s*'([a-z_]+)',\s*index:\s*(\d+),", cat_text)
+    check(len(catalog_types) == 30 and len({t for t, _ in catalog_types}) == 30, f"PuzzleCatalog defines 30 unique games (got {len(catalog_types)})")
+    for feat in ["renderNotebookModal", "renderEpisodeSceneProps", "renderPlayground", "renderPuzzleUI", "Input.EventType.KEY_DOWN"]:
         check(feat in app_text, f"HuluBaoApp includes feature: {feat}")
 
     # 6. Anti-skip gates, Logic Deduction screen, Real-time ScoreBox HUD AABB

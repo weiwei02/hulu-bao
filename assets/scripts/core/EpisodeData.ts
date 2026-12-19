@@ -1,4 +1,5 @@
 import type { ComicSceneKey, CharacterSpriteKey } from './ComicAssets';
+import type { PuzzleType, TimelineEventItem } from './PuzzleCatalog';
 
 export interface EpisodeDialogueBeat {
   scene: ComicSceneKey;
@@ -93,6 +94,9 @@ export interface EpisodeDef {
   deduction: EpisodeDeduction;
   continuityTease: string;
   contraRounds: EpisodeContraRound[];
+  puzzleType: PuzzleType;
+  puzzleTitle: string;
+  timelineEvents?: TimelineEventItem[];
   maze: EpisodeMaze;
   fragment: string;
 }
@@ -316,6 +320,8 @@ export const EPISODES: EpisodeDef[] = [
         ],
       },
     ],
+    puzzleType: 'maze',
+    puzzleTitle: '11×9 迷宫追捕',
     maze: MAZE_A,
   },
   {
@@ -399,6 +405,8 @@ export const EPISODES: EpisodeDef[] = [
         ],
       },
     ],
+    puzzleType: 'code_lock',
+    puzzleTitle: '4 位数字密码锁破解',
     maze: MAZE_B,
   },
   {
@@ -474,6 +482,8 @@ export const EPISODES: EpisodeDef[] = [
         ],
       },
     ],
+    puzzleType: 'lights_out',
+    puzzleTitle: '3×3 保险柜电灯机关',
     maze: MAZE_C,
   },
   {
@@ -549,6 +559,8 @@ export const EPISODES: EpisodeDef[] = [
         ],
       },
     ],
+    puzzleType: 'memory_match',
+    puzzleTitle: '4×3 线索翻牌记忆矩阵',
     maze: MAZE_A,
   },
   {
@@ -623,6 +635,14 @@ export const EPISODES: EpisodeDef[] = [
           { clueId: 'ep5_mailbox', label: '紫色「U」字火漆邮筒', ok: false, msg: '邮筒里是预告函本体，哪件橱窗物证直接打脸“白手套印是警官留的”？' },
         ],
       },
+    ],
+    puzzleType: 'timeline_sort',
+    puzzleTitle: '4 步案发时间线还原',
+    timelineEvents: [
+      { id: 't1', order: 0, text: '怪盗 U 趁夜将带「U」字紫火漆印的预告函投进商业街蓝色邮筒' },
+      { id: 't2', order: 1, text: '随后他贴近面包屋橱窗踩点，白手套在玻璃上留下沾紫火漆屑的手印' },
+      { id: 't3', order: 2, text: '花盆里的小黄鸭目击紫黑高帽披风身影掠过街角' },
+      { id: 't4', order: 3, text: '怪盗 U 趁街角执勤的汪汪警官转身巡逻时迅速撤离现场' },
     ],
     maze: MAZE_B,
   },
@@ -699,6 +719,8 @@ export const EPISODES: EpisodeDef[] = [
         ],
       },
     ],
+    puzzleType: 'wire_circuit',
+    puzzleTitle: '3×3 防盗激光电网校准',
     maze: MAZE_C,
   },
 ];

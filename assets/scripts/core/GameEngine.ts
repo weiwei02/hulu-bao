@@ -1,9 +1,32 @@
 import { EPISODES } from './EpisodeData';
-import type { EpisodeDef, EpisodeSuspect } from './EpisodeData';
+import type {
+  EpisodeDef,
+  EpisodeSuspect,
+  EpisodeDeductionOption,
+  EpisodeContraEvidence,
+} from './EpisodeData';
+import {
+  PUZZLE_CATALOG,
+  EPISODE_PUZZLE_POOLS,
+  createPuzzle,
+  tickPuzzle,
+  applyPuzzleAction,
+  createRng,
+  shuffleWithRng,
+  getPuzzleMeta,
+} from './PuzzleCatalog';
+import type {
+  PuzzleCategory,
+  PuzzleType,
+  PuzzleInstance,
+  PuzzleAction,
+  PuzzleStepResult,
+} from './PuzzleCatalog';
 
 export type ScreenId =
   | 'hub'
   | 'episodes'
+  | 'playground'
   | 'office'
   | 'story'
   | 'town_explore'
@@ -14,48 +37,47 @@ export type ScreenId =
   | 'maze'
   | 'result';
 
+export type EpisodeOutcome = 'pending' | 'win' | 'lose';
+
 export interface ClueTapResult {
   status: 'found' | 'already_found' | 'miss';
+  hit: boolean;
+  alreadyFound?: boolean;
   clueId?: string;
   label?: string;
-  scoreDelta: number;
-  toast: string;
-}
-
-export interface MazeMoveResult {
-  moved: boolean;
-  won: boolean;
-  openedGate: boolean;
-  collected?: 'P' | 'M';
-  toast: string;
+  allFound: boolean;
 }
 
 export interface ActionResult {
   ok: boolean;
+  message: string;
   scoreDelta: number;
-  toast: string;
 }
 
 export const SCORE_RULES = {
-  TESTIMONY_GAIN: 10,
-  CLUE_FOUND_GAIN: 20,
-  CLUE_MISS_PENALTY: -5,
+  WITNESS_TALK: 10,
+  CLUE_FOUND: 20,
+  WRONG_SCENE_TAP: -5,
   HINT_PENALTY: -15,
-  DEDUCTION_GAIN: 25,
-  DEDUCTION_WRONG_PENALTY: -15,
-  SUSPECT_RIGHT_GAIN: 30,
-  SUSPECT_WRONG_PENALTY: -20,
-  CONTRA_RIGHT_GAIN: 25,
-  CONTRA_WRONG_PENALTY: -15,
-  MAZE_WIN_GAIN: 30,
+  DEDUCTION_CORRECT: 25,
+  DEDUCTION_WRONG: -15,
+  SUSPECT_CORRECT: 30,
+  SUSPECT_WRONG: -20,
+  EVIDENCE_CORRECT: 25,
+  EVIDENCE_WRONG: -15,
+  PUZZLE_WIN: 30,
+  MAX_WRONG_GUESSES: 4,
+  PASS_RATIO: 0.6,
 };
 
 export class GameEngine {
   public screen: ScreenId = 'hub';
   public epIndex = 0;
   public completedEps: Record<number, boolean> = {};
+  public unlockedMaxEp = 1;
   public coins = 0;
 
+  // Story & Investigation state
   public dialogueIdx = 0;
   public sideDone: Record<string, boolean> = {};
   public cluesFound: Record<string, boolean> = {};
@@ -64,46 +86,73 @@ export class GameEngine {
   public missCount = 0;
   public wrongGuesses = 0;
 
-  /** 本话实时推理分（找对加分、找错/指错/呈错/提示扣分，最低为 0） */
+  // Score & Outcome
   public detectiveScore = 0;
   public lastScoreDelta = 0;
+  public outcome: EpisodeOutcome = 'pending';
+  public failReason = '';
 
+  // Deduction / Suspect / Contradiction
   public deductionSolved = false;
   public deductionPickedId: string | null = null;
-
   public suspectPicked: string | null = null;
   public suspectConfirmed = false;
   public contraRound = 0;
   public contraSolved = false;
   public notebookOpen = false;
 
-  public playerPos = { x: 1, y: 1 };
-  public gateOpen = false;
-  public mazeTaken: Record<string, boolean> = {};
-  public mazeScore = 0;
-  public mazeSteps = 0;
+  // Shuffled per-run options
+  public shuffledDeductionOptions: EpisodeDeductionOption[] = [];
+  public shuffledSuspects: EpisodeSuspect[] = [];
+  public shuffledContraEvidences: EpisodeContraEvidence[][] = [];
+
+  // Unified 30-Game Puzzle Engine + Playground state
+  public playgroundMode = false;
+  public playgroundCategory: PuzzleCategory = 'observation';
+  public playgroundWins: Record<string, number> = {};
+  public playgroundBestScore: Record<string, number> = {};
+  public epPlayCounts: Record<number, number> = {};
+  public activePuzzle: PuzzleInstance | null = null;
 
   public toastText = '';
+  private rngSeed: number;
 
-  constructor() {
-    this.resetMaze();
+  constructor(seed?: number) {
+    this.rngSeed = seed ?? (Date.now() & 0x7fffffff);
     this.toastText = this.defaultToastFor('hub');
   }
 
+  private nextSeed(): number {
+    this.rngSeed = (Math.imul(this.rngSeed, 1664525) + 1013904223) >>> 0;
+    return this.rngSeed || 1;
+  }
+
   public get ep(): EpisodeDef {
-    return EPISODES[this.epIndex] ?? EPISODES[0];
+    return EPISODES[this.epIndex] || EPISODES[0];
   }
 
   public get foundCount(): number {
-    return Object.keys(this.cluesFound).length;
+    return this.ep.clues.filter((c) => this.cluesFound[c.id]).length;
   }
 
   public get testimonyCount(): number {
-    return Object.keys(this.sideDone).length;
+    return this.ep.testimonies.filter((t) => this.sideDone[t.npcKey]).length;
   }
 
   public get completedCount(): number {
-    return Object.keys(this.completedEps).length;
+    return Object.keys(this.completedEps).filter((k) => this.completedEps[Number(k)]).length;
+  }
+
+  public get playgroundClearedCount(): number {
+    return PUZZLE_CATALOG.filter((p) => (this.playgroundWins[p.type] || 0) > 0).length;
+  }
+
+  public isEpisodeUnlocked(epId: number): boolean {
+    return epId <= this.unlockedMaxEp;
+  }
+
+  public getPassScore(): number {
+    return Math.ceil(this.getMaxDetectiveScore() * SCORE_RULES.PASS_RATIO);
   }
 
   public canEnterInvestigation(): boolean {
@@ -123,76 +172,95 @@ export class GameEngine {
   }
 
   public missingWitnessNames(): string[] {
-    return this.ep.testimonies.filter((t) => !this.sideDone[t.id]).map((t) => t.npcName);
+    return this.ep.testimonies
+      .filter((t) => !this.sideDone[t.npcKey])
+      .map((t) => t.speaker);
   }
 
-  private applyScore(delta: number): number {
-    this.detectiveScore = Math.max(0, this.detectiveScore + delta);
+  private addScore(delta: number): void {
     this.lastScoreDelta = delta;
-    return delta;
+    this.detectiveScore = Math.max(0, this.detectiveScore + delta);
+    if (delta > 0) this.coins += delta;
+  }
+
+  private triggerLose(reason: string): void {
+    this.outcome = 'lose';
+    this.failReason = reason;
+    this.screen = 'result';
+    this.toastText = reason;
+  }
+
+  private finalizeEpisodeWin(): void {
+    const pass = this.getPassScore();
+    if (this.detectiveScore < pass) {
+      this.triggerLose(
+        `推理分 ${this.detectiveScore} 未达到及格线 ${pass} 分！请重新挑战本话，减少误判后再解锁下一话！`
+      );
+      return;
+    }
+    this.outcome = 'win';
+    this.failReason = '';
+    this.completedEps[this.ep.id] = true;
+    if (this.ep.id >= this.unlockedMaxEp && this.ep.id < EPISODES.length) {
+      this.unlockedMaxEp = this.ep.id + 1;
+    }
+    this.screen = 'result';
+    this.toastText = `结案成功！推理分 ${this.detectiveScore}/${this.getMaxDetectiveScore()}（≥${pass}），评级 ${this.getScoreAndTier().tier}！`;
   }
 
   public defaultToastFor(screen: ScreenId): string {
-    const ep = this.ep;
     switch (screen) {
       case 'hub':
-        return '点击角色打招呼，或点「选集（1–6 话）」开启严谨推理之旅！';
+        return '呼噜宝与小熊布朗就位！可玩 6 话主线推理，或直入「脑力游乐场 · 30 种儿童益智全集」！';
       case 'episodes':
-        return `第一季共 6 话连续剧情，已破案 ${this.completedCount}/6，点击任意一话开始调查！`;
+        return `选集共 6 话（已解锁至第 ${this.unlockedMaxEp} 话）：每话须达到 60% 推理及格分才能解锁下一话！`;
+      case 'playground':
+        return `呼噜宝脑力游乐场：共 30 种原创儿童益智游戏（已通关 ${this.playgroundClearedCount}/30），限时挑战 + 错判扣分！`;
       case 'office':
-        return `${ep.title}：${ep.hook}`;
+        return `第 ${this.ep.id} 话「${this.ep.title}」：点击开始剧情！`;
       case 'story':
-        return `开场剧场 ${this.dialogueIdx + 1}/${ep.introBeats.length}：点击对话框或「下一幕」了解案情`;
+        return `第 ${this.ep.id} 话开场：${this.ep.hook}`;
       case 'town_explore':
-        return this.canEnterInvestigation()
-          ? '3 位证言已全部录完！现在可以进入案发现场搜证了！'
-          : `证言走访 (${this.testimonyCount}/3)：必须听完所有 3 位证人（还差：${this.missingWitnessNames().join('、')}）才能进现场！`;
+        return `必须问完全部 ${this.ep.testimonies.length} 位证人（已问 ${this.testimonyCount}/${this.ep.testimonies.length}），才能进现场勘查！`;
       case 'bakery_photo':
-        return this.canEnterDeduction()
-          ? '3 件现场物证已找齐！点击右下角进入「逻辑推演」锁定真相！'
-          : `开放搜证 (${this.foundCount}/3)：找对 +20 分、点错 -5 分，找齐 3 件物证前禁止跳过！`;
+        return `已收集物证 ${this.foundCount}/${this.ep.clues.length}：全部找齐后解锁「逻辑推导」，点错扣 5 分！`;
       case 'deduction':
-        return '逻辑推演：结合「笔记」里的 3 条证言和 3 件物证，选出唯一成立的推理链（选对 +25 / 选错 -15）！';
+        return '逻辑串联：综合 3 条证言与 3 件物证，选出唯一成立的推理结论（答错扣 15 分）！';
       case 'suspect_lineup':
-        return '有理有据指认嫌疑人：选对 +30 分，乱猜指错将扣 -20 分！';
+        return '全员列队：结合已锁定的证据链指认真凶（猜错扣 20 分，累计错 4 次直接失败）！';
       case 'contradiction':
-        return `当面对质 ${ep.culpritName}（第 ${this.contraRound + 1}/${ep.contraRounds.length} 轮）：呈对 +25 分，呈错 -15 分！`;
+        return `当面对质（第 ${this.contraRound + 1}/${this.ep.contraRounds.length} 轮）：选出戳穿谎言的物证！`;
       case 'maze':
-        return this.gateOpen
-          ? `蓝漆铁门已开启！用方向键/WASD 或右侧按钮追上「${ep.culpritName}」！`
-          : `11×9 迷宫追捕：先踩金色钥匙机关打开蓝漆铁门，再抓住${ep.culpritName}！`;
+        return this.activePuzzle
+          ? `【${this.activePuzzle.meta.title}】${this.activePuzzle.meta.howToPlay}`
+          : '完成终局脑力解谜即可过关！';
       case 'result':
-        return `破案成功！获得 ${ep.fragment}`;
+        return this.outcome === 'lose' ? this.failReason : '恭喜通关！';
     }
   }
 
   public goTo(next: ScreenId, customToast?: string): boolean {
-    // Hard anti-skip invariant: never allow jumping ahead without completing prerequisites
-    if (next === 'bakery_photo' && !this.canEnterInvestigation()) {
-      this.toastText = `禁止跳过！还差 ${this.missingWitnessNames().join('、')} 的证言未收集，请先听完 3 位证人！`;
-      return false;
+    if (!this.playgroundMode) {
+      if (next === 'bakery_photo' && !this.canEnterInvestigation()) {
+        this.toastText = `还不能勘查现场！请先询问未采访证人：${this.missingWitnessNames().join('、')}`;
+        return false;
+      }
+      if (next === 'deduction' && !this.canEnterDeduction()) {
+        this.toastText = `线索不全！还差 ${this.ep.clues.length - this.foundCount} 件物证未找到，不能跳过！`;
+        return false;
+      }
+      if (next === 'suspect_lineup' && !this.canEnterSuspectLineup()) {
+        this.toastText = '必须先完成「逻辑串联推导」，才能指认嫌疑人！';
+        return false;
+      }
+      if (next === 'contradiction' && !this.canEnterContradiction()) {
+        this.toastText = '请先在嫌疑人列队中正确锁定真凶！';
+        return false;
+      }
     }
-    if (next === 'deduction' && !this.canEnterDeduction()) {
-      const remClues = this.ep.clues.length - this.foundCount;
-      this.toastText = !this.canEnterInvestigation()
-        ? `禁止跳过！请先收集全部 3 位证人证言！`
-        : `禁止跳过！还有 ${remClues} 件现场物证未找到，侦探不能靠猜！`;
-      return false;
-    }
-    if (next === 'suspect_lineup' && !this.canEnterSuspectLineup()) {
-      this.toastText = !this.canEnterDeduction()
-        ? '禁止跳过！请先集齐 3 位证言和 3 件现场物证，再完成逻辑推演！'
-        : '禁止跳过！请先在「逻辑推演」中串联证言与物证，再指认嫌疑人！';
-      return false;
-    }
-    if (next === 'contradiction' && !this.canEnterContradiction()) {
-      this.toastText = '请先完成逻辑推演并正确指认嫌疑人，才能进入当面对质！';
-      return false;
-    }
-
     this.screen = next;
     this.notebookOpen = false;
-    this.toastText = customToast ?? this.defaultToastFor(next);
+    this.toastText = customToast || this.defaultToastFor(next);
     return true;
   }
 
@@ -201,8 +269,48 @@ export class GameEngine {
     return this.notebookOpen;
   }
 
-  public startEpisode(idx: number): void {
-    this.epIndex = Math.max(0, Math.min(EPISODES.length - 1, idx));
+  // ============================================================
+  // 30-Game Playground Mode
+  // ============================================================
+  public openPlayground(cat?: PuzzleCategory): void {
+    this.playgroundMode = true;
+    if (cat) this.playgroundCategory = cat;
+    this.goTo('playground');
+  }
+
+  public startPlaygroundPuzzle(type: PuzzleType, seed?: number): void {
+    this.playgroundMode = true;
+    this.detectiveScore = 100;
+    this.lastScoreDelta = 0;
+    this.outcome = 'pending';
+    this.failReason = '';
+    const s = seed ?? this.nextSeed();
+    this.activePuzzle = createPuzzle(type, s);
+    this.screen = 'maze';
+    this.toastText = `【${this.activePuzzle.meta.title}】${this.activePuzzle.meta.howToPlay}`;
+  }
+
+  public startRandomPlaygroundPuzzle(seed?: number): PuzzleType {
+    const s = seed ?? this.nextSeed();
+    const rng = createRng(s);
+    const pick = PUZZLE_CATALOG[Math.floor(rng() * PUZZLE_CATALOG.length)].type;
+    this.startPlaygroundPuzzle(pick, this.nextSeed());
+    return pick;
+  }
+
+  // ============================================================
+  // Story Mode (6 Episodes)
+  // ============================================================
+  public startEpisode(idx: number): boolean {
+    const targetEp = EPISODES[idx];
+    if (!targetEp) return false;
+    if (!this.isEpisodeUnlocked(targetEp.id)) {
+      this.toastText = `第 ${targetEp.id} 话尚未解锁！请先通关第 ${targetEp.id - 1} 话（推理分需达标）！`;
+      return false;
+    }
+
+    this.playgroundMode = false;
+    this.epIndex = idx;
     this.dialogueIdx = 0;
     this.sideDone = {};
     this.cluesFound = {};
@@ -212,6 +320,8 @@ export class GameEngine {
     this.wrongGuesses = 0;
     this.detectiveScore = 0;
     this.lastScoreDelta = 0;
+    this.outcome = 'pending';
+    this.failReason = '';
     this.deductionSolved = false;
     this.deductionPickedId = null;
     this.suspectPicked = null;
@@ -219,60 +329,70 @@ export class GameEngine {
     this.contraRound = 0;
     this.contraSolved = false;
     this.notebookOpen = false;
-    this.resetMaze();
+
+    const runRng = createRng(this.nextSeed());
+    this.shuffledDeductionOptions = shuffleWithRng(this.ep.deduction.options, runRng);
+    this.shuffledSuspects = shuffleWithRng(this.ep.suspects, runRng);
+    this.shuffledContraEvidences = this.ep.contraRounds.map((c) => shuffleWithRng(c.evidences, runRng));
+
+    this.epPlayCounts[targetEp.id] = (this.epPlayCounts[targetEp.id] || 0) + 1;
+    this.resetStage8Puzzle();
     this.goTo('office');
+    return true;
   }
 
-  public resetMaze(): void {
-    const m = this.ep.maze;
-    this.playerPos = { x: m.start.x, y: m.start.y };
-    this.gateOpen = false;
-    this.mazeTaken = {};
-    this.mazeScore = 0;
-    this.mazeSteps = 0;
+  public resetStage8Puzzle(customType?: PuzzleType, seed?: number): void {
+    const pool = EPISODE_PUZZLE_POOLS[this.ep.id] || ['maze'];
+    const playCount = this.epPlayCounts[this.ep.id] || 1;
+    // First run uses signature puzzle pool[0]; replays rotate through the 5-game pool!
+    const chosen: PuzzleType = customType || pool[(playCount - 1) % pool.length];
+    this.activePuzzle = createPuzzle(chosen, seed ?? this.nextSeed());
+  }
+
+  public rerollStoryPuzzle(seed?: number): PuzzleType {
+    const s = seed ?? this.nextSeed();
+    const rng = createRng(s);
+    const cur = this.activePuzzle?.type;
+    const candidates = PUZZLE_CATALOG.filter((p) => p.type !== cur);
+    const pick = candidates[Math.floor(rng() * candidates.length)].type;
+    this.activePuzzle = createPuzzle(pick, this.nextSeed());
+    this.toastText = `已切换新益智机关【${this.activePuzzle.meta.title}】${this.activePuzzle.meta.howToPlay}`;
+    return pick;
   }
 
   public advanceStory(): void {
     if (this.dialogueIdx < this.ep.introBeats.length - 1) {
-      this.dialogueIdx += 1;
-      this.goTo('story');
+      this.dialogueIdx++;
+      this.toastText = `剧情对话 ${this.dialogueIdx + 1}/${this.ep.introBeats.length}`;
     } else {
       this.goTo('town_explore');
     }
   }
 
   public talkToNpc(npcKey: string, fallbackLabel: string): string {
-    const t = this.ep.testimonies.find((item) => item.npcKey === npcKey);
-    if (!t) {
-      this.toastText = `${fallbackLabel}：先听完 3 位证人，再去现场找齐 3 件物证！`;
-      return this.toastText;
-    }
-    if (!this.sideDone[t.id]) {
-      this.sideDone[t.id] = true;
-      this.coins += t.coins;
-      this.applyScore(SCORE_RULES.TESTIMONY_GAIN);
-      this.toastText = `${t.statement}（+${SCORE_RULES.TESTIMONY_GAIN} 推理分，+${t.coins} 金币）`;
-    } else {
-      this.toastText = `【已记录证言】${t.statement}`;
-    }
-    return this.toastText;
+    const t = this.ep.testimonies.find((x) => x.npcKey === npcKey);
+    const isNew = !this.sideDone[npcKey];
+    this.sideDone[npcKey] = true;
+    if (isNew && t) this.addScore(SCORE_RULES.WITNESS_TALK);
+    const deltaTip = isNew && t ? `（+${SCORE_RULES.WITNESS_TALK} 分）` : '';
+    const msg = t
+      ? `${t.speaker}：「${t.quote}」${deltaTip}（证言 ${this.testimonyCount}/${this.ep.testimonies.length}）`
+      : `${fallbackLabel}：「呼噜宝侦探，祝你早日破案！」`;
+    this.toastText = msg;
+    return msg;
   }
 
   public enterInvestigation(): boolean {
     if (!this.canEnterInvestigation()) {
-      this.toastText = `禁止跳过！还差「${this.missingWitnessNames().join('、')}」的证言未听取，请先全部录完！`;
+      this.toastText = `证人还没问完！请先点击：${this.missingWitnessNames().join('、')}`;
       return false;
     }
-    this.hintClueId = null;
-    return this.goTo('bakery_photo');
+    return this.goTo('bakery_photo', `全部证言已记入笔记！请仔细搜查 ${this.ep.clues.length} 件关键物证！`);
   }
 
   public enterDeduction(): boolean {
     if (!this.canEnterDeduction()) {
-      const rem = this.ep.clues.length - this.foundCount;
-      this.toastText = !this.canEnterInvestigation()
-        ? '禁止跳过！请先收集全部 3 位证人证言！'
-        : `禁止跳过！现场还有 ${rem} 件关键物证未找到，收集齐前不能进入推理！`;
+      this.toastText = `还差 ${this.ep.clues.length - this.foundCount} 件物证未集齐，不能凭空推理！`;
       return false;
     }
     return this.goTo('deduction');
@@ -280,201 +400,198 @@ export class GameEngine {
 
   public submitDeduction(optionId: string): ActionResult {
     const opt = this.ep.deduction.options.find((o) => o.id === optionId);
-    if (!opt) {
-      return { ok: false, scoreDelta: 0, toast: this.toastText };
-    }
-    this.deductionPickedId = opt.id;
+    if (!opt) return { ok: false, message: '无效选项', scoreDelta: 0 };
+    this.deductionPickedId = optionId;
     if (opt.ok) {
-      if (!this.deductionSolved) {
-        this.deductionSolved = true;
-        this.applyScore(SCORE_RULES.DEDUCTION_GAIN);
-      }
-      this.toastText = opt.msg;
-      return { ok: true, scoreDelta: SCORE_RULES.DEDUCTION_GAIN, toast: this.toastText };
+      const firstSolve = !this.deductionSolved;
+      this.deductionSolved = true;
+      const delta = firstSolve ? SCORE_RULES.DEDUCTION_CORRECT : 0;
+      if (delta > 0) this.addScore(delta);
+      this.toastText = `${opt.feedback}${delta > 0 ? `（+${delta} 分）` : ''}`;
+      return { ok: true, message: this.toastText, scoreDelta: delta };
     }
-    this.wrongGuesses += 1;
-    this.applyScore(SCORE_RULES.DEDUCTION_WRONG_PENALTY);
-    this.toastText = opt.msg;
-    return { ok: false, scoreDelta: SCORE_RULES.DEDUCTION_WRONG_PENALTY, toast: this.toastText };
+    this.wrongGuesses++;
+    this.addScore(SCORE_RULES.DEDUCTION_WRONG);
+    if (this.wrongGuesses >= SCORE_RULES.MAX_WRONG_GUESSES) {
+      this.triggerLose(`累计误判达 ${this.wrongGuesses} 次，线索链断裂！请重新挑战本话！`);
+      return { ok: false, message: this.failReason, scoreDelta: SCORE_RULES.DEDUCTION_WRONG };
+    }
+    this.toastText = `${opt.feedback}（扣 ${Math.abs(SCORE_RULES.DEDUCTION_WRONG)} 分，失误 ${this.wrongGuesses}/${SCORE_RULES.MAX_WRONG_GUESSES}）`;
+    return { ok: false, message: this.toastText, scoreDelta: SCORE_RULES.DEDUCTION_WRONG };
   }
 
   public enterSuspectLineup(): boolean {
     if (!this.canEnterSuspectLineup()) {
-      this.toastText = '禁止跳过！必须先集齐证言和物证，并完成「逻辑推演」才能指认嫌疑人！';
+      this.toastText = '请先完成逻辑串联推导，再指认嫌疑人！';
       return false;
     }
-    this.suspectPicked = null;
     return this.goTo('suspect_lineup');
   }
 
   public requestHint(): string | null {
-    const remaining = this.ep.clues.filter((c) => !this.cluesFound[c.id]);
-    if (remaining.length === 0) return null;
-    this.hintsUsed += 1;
-    this.hintClueId = remaining[0].id;
-    this.applyScore(SCORE_RULES.HINT_PENALTY);
-    this.toastText = `呼噜宝提示（${SCORE_RULES.HINT_PENALTY} 推理分）：看看我标的黄圈附近有什么不对劲？`;
-    return this.hintClueId;
+    const next = this.ep.clues.find((c) => !this.cluesFound[c.id]);
+    if (!next) {
+      this.toastText = '物证已全部找齐！点击「逻辑推导 ›」继续！';
+      return null;
+    }
+    this.hintClueId = next.id;
+    this.hintsUsed++;
+    this.addScore(SCORE_RULES.HINT_PENALTY);
+    this.toastText = `提示（扣 ${Math.abs(SCORE_RULES.HINT_PENALTY)} 分）：${next.hint}`;
+    return next.id;
   }
 
   public tapInvestigation(rx: number, ry: number): ClueTapResult {
-    const hit = this.ep.clues.find(
-      (c) => !this.cluesFound[c.id] && c.hitboxes.some((hb) => Math.hypot(rx - hb.rx, ry - hb.ry) <= hb.r)
+    const hit = this.ep.clues.find((c) =>
+      c.hitboxes.some((hb) => Math.hypot(rx - hb.rx, ry - hb.ry) <= hb.r)
     );
-    if (hit) {
-      this.cluesFound[hit.id] = true;
-      if (this.hintClueId === hit.id) this.hintClueId = null;
-      this.applyScore(SCORE_RULES.CLUE_FOUND_GAIN);
-      const cnt = this.foundCount;
-      this.toastText = `发现「${hit.label}」（${cnt}/3，+${SCORE_RULES.CLUE_FOUND_GAIN} 推理分）：${hit.detail}`;
-      return { status: 'found', clueId: hit.id, label: hit.label, scoreDelta: SCORE_RULES.CLUE_FOUND_GAIN, toast: this.toastText };
+    if (!hit) {
+      this.missCount++;
+      this.addScore(SCORE_RULES.WRONG_SCENE_TAP);
+      this.toastText = `这里不是有效物证（扣 ${Math.abs(SCORE_RULES.WRONG_SCENE_TAP)} 分），结合证人证言再看看！`;
+      return { status: 'miss', hit: false, allFound: this.foundCount === this.ep.clues.length };
     }
-
-    const already = this.ep.clues.find(
-      (c) => this.cluesFound[c.id] && c.hitboxes.some((hb) => Math.hypot(rx - hb.rx, ry - hb.ry) <= hb.r)
-    );
-    if (already) {
-      this.toastText = `「${already.label}」已经收入笔记啦，再去寻找其他可疑处吧！`;
-      return { status: 'already_found', clueId: already.id, label: already.label, scoreDelta: 0, toast: this.toastText };
+    if (this.cluesFound[hit.id]) {
+      this.toastText = `物证「${hit.label}」已经收入案件笔记了！`;
+      return { status: 'already_found', hit: true, alreadyFound: true, clueId: hit.id, label: hit.label, allFound: this.foundCount === this.ep.clues.length };
     }
-
-    this.missCount += 1;
-    this.applyScore(SCORE_RULES.CLUE_MISS_PENALTY);
-    this.toastText =
-      this.missCount >= 4
-        ? `这里没有异常（${SCORE_RULES.CLUE_MISS_PENALTY} 推理分）。实在卡住可点右上角「提示」哦！`
-        : `点偏了，这里很正常（${SCORE_RULES.CLUE_MISS_PENALTY} 推理分），再仔细观察现场细节！`;
-    return { status: 'miss', scoreDelta: SCORE_RULES.CLUE_MISS_PENALTY, toast: this.toastText };
+    this.cluesFound[hit.id] = true;
+    this.addScore(SCORE_RULES.CLUE_FOUND);
+    if (this.hintClueId === hit.id) this.hintClueId = null;
+    const allFound = this.foundCount === this.ep.clues.length;
+    this.toastText = `发现物证「${hit.label}」（+${SCORE_RULES.CLUE_FOUND} 分）：${hit.note}`;
+    return { status: 'found', hit: true, alreadyFound: false, clueId: hit.id, label: hit.label, allFound };
   }
 
   public pickSuspect(s: EpisodeSuspect): boolean {
     if (!this.canEnterSuspectLineup()) {
-      this.toastText = '禁止跳过！请先完成证言收集、现场搜证与逻辑推演！';
+      this.toastText = '请先集齐线索并完成逻辑推导！';
       return false;
     }
-    this.suspectPicked = s.key;
+    this.suspectPicked = s.name;
     if (s.isCulprit) {
+      const firstConfirm = !this.suspectConfirmed;
       this.suspectConfirmed = true;
-      this.coins += 50;
-      this.applyScore(SCORE_RULES.SUSPECT_RIGHT_GAIN);
-      this.contraRound = 0;
-      this.contraSolved = false;
-      this.goTo('contradiction', `锁定「${s.name}」（+${SCORE_RULES.SUSPECT_RIGHT_GAIN} 推理分）！现在用物证逐条戳穿他的说法！`);
+      if (firstConfirm) this.addScore(SCORE_RULES.SUSPECT_CORRECT);
+      this.toastText = `锁定真凶「${s.name}」（+${SCORE_RULES.SUSPECT_CORRECT} 分）！进入当面对质！`;
+      this.screen = 'contradiction';
       return true;
     }
-    this.wrongGuesses += 1;
-    this.applyScore(SCORE_RULES.SUSPECT_WRONG_PENALTY);
-    this.goTo('suspect_lineup', `${s.name}（${SCORE_RULES.SUSPECT_WRONG_PENALTY} 推理分）：${s.exoneration}`);
+    this.wrongGuesses++;
+    this.addScore(SCORE_RULES.SUSPECT_WRONG);
+    if (this.wrongGuesses >= SCORE_RULES.MAX_WRONG_GUESSES) {
+      this.triggerLose(`累计误判达 ${this.wrongGuesses} 次，真凶已逃脱！请重新挑战本话！`);
+      return false;
+    }
+    this.toastText = `${s.name}：${s.exoneration}（扣 ${Math.abs(SCORE_RULES.SUSPECT_WRONG)} 分，失误 ${this.wrongGuesses}/${SCORE_RULES.MAX_WRONG_GUESSES}）`;
     return false;
   }
 
   public submitEvidence(clueId: string): boolean {
-    const round = this.ep.contraRounds[this.contraRound] ?? this.ep.contraRounds[0];
-    const ev = round.evidences.find((e) => e.clueId === clueId);
-    if (!ev) return false;
-    if (ev.ok && !this.contraSolved) {
+    const round = this.ep.contraRounds[this.contraRound];
+    const picked = round.evidences.find((e) => e.clueId === clueId);
+    if (!picked) return false;
+    if (picked.ok) {
+      const firstSolve = !this.contraSolved;
       this.contraSolved = true;
-      this.applyScore(SCORE_RULES.CONTRA_RIGHT_GAIN);
-      this.toastText = `${ev.msg}（+${SCORE_RULES.CONTRA_RIGHT_GAIN} 推理分）`;
+      if (firstSolve) this.addScore(SCORE_RULES.EVIDENCE_CORRECT);
+      this.toastText = `${round.winText}（+${SCORE_RULES.EVIDENCE_CORRECT} 分）`;
       return true;
     }
-    if (!ev.ok) {
-      this.wrongGuesses += 1;
-      this.applyScore(SCORE_RULES.CONTRA_WRONG_PENALTY);
-      this.toastText = `${ev.msg}（${SCORE_RULES.CONTRA_WRONG_PENALTY} 推理分）`;
+    this.wrongGuesses++;
+    this.addScore(SCORE_RULES.EVIDENCE_WRONG);
+    if (this.wrongGuesses >= SCORE_RULES.MAX_WRONG_GUESSES) {
+      this.triggerLose(`对质累计出错 ${this.wrongGuesses} 次，被嫌疑人钻了空子！请重新挑战本话！`);
+      return false;
     }
+    this.toastText = `这条物证还不够直接（扣 ${Math.abs(SCORE_RULES.EVIDENCE_WRONG)} 分，失误 ${this.wrongGuesses}/${SCORE_RULES.MAX_WRONG_GUESSES}），听清谎言！`;
     return false;
   }
 
   public nextContradictionOrMaze(): void {
-    if (!this.contraSolved) {
-      this.toastText = '请先选出正确物证戳穿本轮谎言！';
-      return;
-    }
-    const isLast = this.contraRound >= this.ep.contraRounds.length - 1;
-    this.contraSolved = false;
-    if (!isLast) {
-      this.contraRound += 1;
-      this.goTo('contradiction');
+    if (!this.contraSolved) return;
+    if (this.contraRound < this.ep.contraRounds.length - 1) {
+      this.contraRound++;
+      this.contraSolved = false;
+      this.toastText = `进入第 ${this.contraRound + 1}/${this.ep.contraRounds.length} 轮当面对质！`;
     } else {
-      this.resetMaze();
-      this.goTo('maze', `戳穿全部谎言！快进 11×9 迷宫追捕${this.ep.culpritName}！`);
+      this.goTo('maze');
     }
   }
 
-  public moveMaze(dx: number, dy: number): MazeMoveResult {
-    const m = this.ep.maze;
-    const nx = this.playerPos.x + dx;
-    const ny = this.playerPos.y + dy;
-    if (nx < 0 || ny < 0 || nx >= m.width || ny >= m.height) {
-      return { moved: false, won: false, openedGate: false, toast: this.toastText };
+  // ============================================================
+  // Unified 30-Game Puzzle Tick & Action Bridge
+  // ============================================================
+  public tick(dt: number): { needsRender: boolean; timedOut: boolean } {
+    if (this.screen !== 'maze' || !this.activePuzzle) {
+      return { needsRender: false, timedOut: false };
     }
-    if (m.grid[ny][nx] === '#') {
-      this.toastText = '哎呀，撞到砖墙啦！';
-      return { moved: false, won: false, openedGate: false, toast: this.toastText };
+    const res = tickPuzzle(this.activePuzzle, dt);
+    if (res.timedOut) {
+      this.triggerLose(this.activePuzzle.failReason);
+      return { needsRender: true, timedOut: true };
     }
-    if (nx === m.gatePos.x && ny === m.gatePos.y && !this.gateOpen) {
-      this.toastText = '蓝漆铁门还锁着！先去踩金色钥匙机关打开它！';
-      return { moved: false, won: false, openedGate: false, toast: this.toastText };
-    }
+    return res;
+  }
 
-    this.playerPos = { x: nx, y: ny };
-    this.mazeSteps += 1;
-
-    if (nx === m.switchPos.x && ny === m.switchPos.y && !this.gateOpen) {
-      this.gateOpen = true;
-      this.mazeScore += 500;
-      this.toastText = `轰隆隆！金色钥匙机关已打开蓝漆铁门！快去抓${this.ep.culpritName}！`;
-      return { moved: true, won: false, openedGate: true, toast: this.toastText };
+  public doPuzzleAction(action: PuzzleAction): PuzzleStepResult {
+    if (!this.activePuzzle) {
+      return { ok: false, scoreDelta: 0, message: '暂无进行中的解谜', changed: false };
     }
+    const res = applyPuzzleAction(this.activePuzzle, action);
+    if (res.scoreDelta !== 0) this.addScore(res.scoreDelta);
+    this.toastText = res.message;
 
-    const cell = m.grid[ny][nx];
-    const key = `${nx},${ny}`;
-    if ((cell === 'P' || cell === 'M') && !this.mazeTaken[key]) {
-      this.mazeTaken[key] = true;
-      const pts = cell === 'M' ? 600 : 300;
-      this.mazeScore += pts;
-      this.coins += cell === 'M' ? 30 : 15;
-      this.toastText = cell === 'M' ? `找到黄金印记！+${pts} 分` : `捡到紫薯派！+${pts} 分`;
-      return { moved: true, won: false, openedGate: false, collected: cell, toast: this.toastText };
+    if (this.activePuzzle.status === 'won') {
+      if (this.playgroundMode) {
+        const t = this.activePuzzle.type;
+        this.playgroundWins[t] = (this.playgroundWins[t] || 0) + 1;
+        this.playgroundBestScore[t] = Math.max(this.playgroundBestScore[t] || 0, this.detectiveScore);
+        this.outcome = 'win';
+        this.failReason = '';
+        this.screen = 'result';
+        this.toastText = `恭喜通关【${this.activePuzzle.meta.title}】！本局得分 ${this.detectiveScore}！`;
+      } else {
+        this.addScore(SCORE_RULES.PUZZLE_WIN);
+        this.finalizeEpisodeWin();
+      }
+    } else if (this.activePuzzle.status === 'lost') {
+      this.triggerLose(this.activePuzzle.failReason);
     }
-
-    if (nx === m.goal.x && ny === m.goal.y) {
-      this.coins += 100;
-      this.applyScore(SCORE_RULES.MAZE_WIN_GAIN);
-      this.completedEps[this.ep.id] = true;
-      this.goTo('result', `成功在出口截住${this.ep.culpritName}（+${SCORE_RULES.MAZE_WIN_GAIN} 推理分）！`);
-      return { moved: true, won: true, openedGate: false, toast: this.toastText };
-    }
-
-    this.toastText = this.defaultToastFor('maze');
-    return { moved: true, won: false, openedGate: false, toast: this.toastText };
+    return res;
   }
 
   public getMaxDetectiveScore(): number {
-    const ep = this.ep;
+    if (this.playgroundMode) return 150;
     return (
-      ep.testimonies.length * SCORE_RULES.TESTIMONY_GAIN +
-      ep.clues.length * SCORE_RULES.CLUE_FOUND_GAIN +
-      SCORE_RULES.DEDUCTION_GAIN +
-      SCORE_RULES.SUSPECT_RIGHT_GAIN +
-      ep.contraRounds.length * SCORE_RULES.CONTRA_RIGHT_GAIN +
-      SCORE_RULES.MAZE_WIN_GAIN
+      this.ep.testimonies.length * SCORE_RULES.WITNESS_TALK +
+      this.ep.clues.length * SCORE_RULES.CLUE_FOUND +
+      SCORE_RULES.DEDUCTION_CORRECT +
+      SCORE_RULES.SUSPECT_CORRECT +
+      this.ep.contraRounds.length * SCORE_RULES.EVIDENCE_CORRECT +
+      SCORE_RULES.PUZZLE_WIN
     );
   }
 
-  public getScoreAndTier(): { score: number; maxScore: number; pct: number; tier: string } {
+  public getScoreAndTier(): { score: number; maxScore: number; passScore: number; pct: number; tier: string } {
     const maxScore = this.getMaxDetectiveScore();
+    const passScore = this.playgroundMode ? 60 : this.getPassScore();
     const score = this.detectiveScore;
-    const pct = maxScore > 0 ? Math.min(100, Math.round((score / maxScore) * 100)) : 0;
+    const pct = Math.min(100, Math.round((score / Math.max(1, maxScore)) * 100));
     const tier =
-      pct >= 95 && this.wrongGuesses === 0 && this.hintsUsed === 0
-        ? 'S 级 · 完美破案 · 黄金呼噜旋风'
-        : pct >= 80
-          ? 'A 级 · 出色推理 · 铁证如山'
-          : pct >= 60
-            ? 'B 级 · 稳健破案 · 经典噗噗一击'
-            : 'C 级 · 险胜破案 · 还要更细心哦';
-    return { score, maxScore, pct, tier };
+      this.outcome === 'lose'
+        ? '未通过'
+        : pct >= 90
+          ? 'S'
+          : pct >= 75
+            ? 'A'
+            : pct >= 60
+              ? 'B'
+              : '未通过';
+    return { score, maxScore, passScore, pct, tier };
+  }
+
+  public getCatalogMeta(type: PuzzleType) {
+    return getPuzzleMeta(type);
   }
 }
