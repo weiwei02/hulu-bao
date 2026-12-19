@@ -1,0 +1,11 @@
+.nb-page { min-height: 100vh; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; }
+.summary { padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+.sum-title { font-size: 20px; font-weight: 800; }
+.sum-sub { font-size: 13px; color: #7A5C43; }
+.list { display: flex; flex-direction: column; gap: 12px; }
+.item { padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+.item.off { opacity: 0.55; }
+.item-icon { font-size: 30px; width: 44px; text-align: center; }
+.item-body { display: flex; flex-direction: column; gap: 4px; }
+.item-title { font-size: 16px; font-weight: 800; }
+.item-desc { font-size: 13px; color: #6B5344; }

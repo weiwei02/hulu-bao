@@ -1,0 +1,15 @@
+<view class="nb-page">
+  <view class="card summary">
+    <text class="sum-title">📒 秘密侦探手册</text>
+    <text class="sum-sub">已解锁勋章 {{unlockedCount}}/{{items.length}} · 累计印记 {{totalStamps}}</text>
+  </view>
+  <view class="list">
+    <view wx:for="{{items}}" wx:key="id" class="card item {{item.unlocked ? 'on' : 'off'}}">
+      <view class="item-icon">{{item.unlocked ? item.icon : '🔒'}}</view>
+      <view class="item-body">
+        <text class="item-title">{{item.title}}</text>
+        <text class="item-desc">{{item.desc}}</text>
+      </view>
+    </view>
+  </view>
+</view>

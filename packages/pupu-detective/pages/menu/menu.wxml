@@ -1,0 +1,27 @@
+<view class="menu-page">
+  <view class="hero card">
+    <view class="hero-left">
+      <text class="hero-title">🔍 噗噗侦探事务所</text>
+      <text class="hero-sub">「嗯哼，有可疑的气味！」选择案件开始调查吧</text>
+    </view>
+    <button class="btn-secondary" bindtap="onOpenNotebook">📒 手册 ({{achievementCount}})</button>
+  </view>
+  <view class="case-list">
+    <view wx:for="{{cases}}" wx:key="id" class="card case-card" bindtap="onSelectCase" data-id="{{item.id}}">
+      <view class="case-num">第 {{item.number}} 话</view>
+      <view class="case-body">
+        <view class="case-title-row">
+          <text class="case-title">{{item.title}}</text>
+          <text class="rank-pill {{item.bestRank}}" wx:if="{{item.bestRank}}">{{item.bestRank}} 级</text>
+        </view>
+        <text class="case-sub">{{item.subtitle}}</text>
+        <view class="case-stats">
+          <text>难度 {{item.difficulty}}</text>
+          <text>印记 {{item.stampsFound}}/{{item.stampsTotal}}</text>
+          <text wx:if="{{item.cleared}}">最高 {{item.bestScore}} 分</text>
+          <text wx:else>未破解</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
