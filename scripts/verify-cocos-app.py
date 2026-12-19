@@ -125,6 +125,17 @@ def verify_causal_logic(ep_text: str, app_text: str):
 
     check(ep_ids == [1, 2, 3, 4, 5, 6], f"All 6 episodes present in EpisodeData.ts: {ep_ids}")
 
+    # Verify multi-circle hitboxes for full visible clue coverage
+    for hb_name in ("FLOUR_HITBOXES", "RIBBON_HITBOXES", "SPOON_HITBOXES"):
+        m_hb = re.search(rf"const {hb_name}:\s*ClueHitbox\[\]\s*=\s*\[(.*?)\];", ep_text, re.S)
+        cnt_hb = len(re.findall(r"rx:\s*0\.\d+", m_hb.group(1))) if m_hb else 0
+        check(cnt_hb >= 2, f"{hb_name} defines {cnt_hb} overlapping hitbox circles (>= 2)")
+    check("c.hitboxes.some(" in app_text, "HuluBaoApp.onBackgroundTap uses multi-circle hitboxes")
+
+    # Verify ZERO artwork-vs-text fictional mismatches
+    for bad in ("菱格", "披风系着蓝丝带", "戴着丝带"):
+        check(bad not in ep_text, f"EpisodeData has zero fictional mismatch string '{bad}'")
+
     # Verify strict flow ordering in HuluBaoApp.ts
     idx_lineup_btn = app_text.find("showScreen('suspect_lineup')")
     idx_contra_call = app_text.find("showScreen('contradiction'")

@@ -226,7 +226,9 @@ export class HuluBaoApp extends Component {
     const rx = (local.x + DESIGN_W / 2) / DESIGN_W;
     const ry = (DESIGN_H / 2 - local.y) / DESIGN_H;
 
-    const hit = this.ep.clues.find((c) => !this.cluesFound[c.id] && Math.hypot(rx - c.rx, ry - c.ry) <= c.r);
+    const hit = this.ep.clues.find(
+      (c) => !this.cluesFound[c.id] && c.hitboxes.some((hb) => Math.hypot(rx - hb.rx, ry - hb.ry) <= hb.r)
+    );
     if (hit) {
       this.cluesFound[hit.id] = true;
       if (this.hintClueId === hit.id) this.hintClueId = null;
@@ -234,6 +236,13 @@ export class HuluBaoApp extends Component {
       const cnt = Object.keys(this.cluesFound).length;
       this.showScreen('bakery_photo', `发现「${hit.label}」（${cnt}/3）：${hit.detail}`);
     } else {
+      const already = this.ep.clues.find(
+        (c) => this.cluesFound[c.id] && c.hitboxes.some((hb) => Math.hypot(rx - hb.rx, ry - hb.ry) <= hb.r)
+      );
+      if (already) {
+        this.setToast(`「${already.label}」已经找到啦，再去寻找其他可疑处吧！`);
+        return;
+      }
       this.missCount += 1;
       if (this.uiLayer) {
         const ring = new Node('TapRipple');
