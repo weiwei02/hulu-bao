@@ -24,7 +24,7 @@ import {
   CHARACTER_SPRITE_PATHS,
   STAGE_PLACEMENTS,
 } from './core/ComicAssets';
-import { EPISODES, EpisodeSuspect } from './core/EpisodeData';
+import { EPISODES, SEASONS, EpisodeSuspect } from './core/EpisodeData';
 import { GameEngine, ScreenId } from './core/GameEngine';
 import { PUZZLE_CATALOG, PUZZLE_CATEGORIES, PuzzleCategory } from './core/PuzzleCatalog';
 import { renderPuzzleUI, PuzzleLiveRefs } from './PuzzleRenderer';
@@ -182,7 +182,7 @@ export class HuluBaoApp extends Component {
   private syncToastAndCoins() {
     if (this.toastLabel) this.toastLabel.string = this.engine.toastText;
     if (this.coinLabel) this.coinLabel.string = `金币 ${this.engine.coins}`;
-    if (this.scoreLabel) this.scoreLabel.string = `推理 ${this.engine.detectiveScore}(≥${this.engine.getPassScore()})`;
+    if (this.scoreLabel) this.scoreLabel.string = `推${this.engine.deductionScore}+游${this.engine.puzzleScore}`;
   }
 
   private showScreen(next: ScreenId, customToast?: string) {
@@ -263,8 +263,8 @@ export class HuluBaoApp extends Component {
     const topY = DESIGN_H / 2 - 40;
     const ep = this.engine.ep;
     const titleMap: Record<ScreenId, string> = {
-      hub: '《呼噜宝侦探》第 1 季 · 全 6 话推理',
-      episodes: '选集 · 第 1–6 话连续剧情',
+      hub: '《呼噜宝侦探》全 6 季 · 60 话推理 + 30 关脑力',
+      episodes: `全 6 季选集 · 共 60 话（已通关 ${this.engine.completedCount}/60）`,
       playground: `呼噜宝脑力游乐场 · 30 种儿童益智 (${this.engine.playgroundClearedCount}/30)`,
       office: `1/8 · ${ep.shortTitle} · 接案`,
       story: `2/8 · 开场剧场 (${this.engine.dialogueIdx + 1}/${ep.introBeats.length})`,
@@ -292,7 +292,7 @@ export class HuluBaoApp extends Component {
       const scoreBox = this.createRoundedBox('ScoreBox', 156, 44, new Color(235, 245, 251, 246), new Color(36, 113, 163, 255), 3);
       scoreBox.setParent(this.uiLayer);
       scoreBox.setPosition(DESIGN_W / 2 - 282, topY, 0);
-      this.scoreLabel = this.createLabel(scoreBox, `推理 ${this.engine.detectiveScore}(≥${this.engine.getPassScore()})`, 16, new Color(27, 79, 114, 255), 144);
+      this.scoreLabel = this.createLabel(scoreBox, `推${this.engine.deductionScore}+游${this.engine.puzzleScore}`, 16, new Color(27, 79, 114, 255), 144);
     }
 
     const showNotebookBtn =
@@ -483,7 +483,7 @@ export class HuluBaoApp extends Component {
       this.engine.startEpisode(0);
       this.renderCurrentScreen();
     });
-    this.createButton('选集（1–6 话）', 90, -DESIGN_H / 2 + 100, 210, 52, new Color(93, 173, 226, 255), () => {
+    this.createButton('选集（60 话）', 90, -DESIGN_H / 2 + 100, 210, 52, new Color(93, 173, 226, 255), () => {
       this.showScreen('episodes');
     });
     this.createButton('脑力游乐场 (30 关)', 330, -DESIGN_H / 2 + 100, 224, 52, new Color(88, 214, 141, 255), () => {
@@ -494,49 +494,67 @@ export class HuluBaoApp extends Component {
 
   private renderEpisodes() {
     this.setBackground('office');
-    EPISODES.forEach((ep, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
-      const x = (col - 1) * 340 + 60;
-      const y = row === 0 ? 78 : -96;
-      const done = !!this.engine.completedEps[ep.id];
+    // 6 Season Tabs across top (y = 224)
+    SEASONS.forEach((s, idx) => {
+      const sel = this.engine.selectedSeason === s.id;
+      const tab = this.createRoundedBox(
+        `SeasonTab_${s.id}`,
+        142,
+        42,
+        sel ? new Color(245, 176, 65, 255) : new Color(255, 249, 236, 245),
+        new Color(61, 43, 31, 255),
+        sel ? 3 : 2
+      );
+      tab.setParent(this.uiLayer!);
+      tab.setPosition(-255 + idx * 150, 224, 0);
+      this.createLabel(tab, `第 ${s.id} 季 (Lv.${s.tier})`, 16, sel ? new Color(255, 255, 255, 255) : new Color(61, 43, 31, 255), 132);
+      tab.on(Input.EventType.TOUCH_END, () => {
+        this.engine.selectedSeason = s.id;
+        this.renderCurrentScreen();
+      });
+    });
+
+    // 10 Episode Cards in selected season (5x2 crisp grid, clears FPS panel left > -330!)
+    const seasonEps = EPISODES.filter((e) => e.season === this.engine.selectedSeason);
+    seasonEps.forEach((ep, idx) => {
+      const col = idx % 5;
+      const row = Math.floor(idx / 5);
+      const cx = -212 + col * 184;
+      const cy = row === 0 ? 84 : -86;
       const unlocked = this.engine.isEpisodeUnlocked(ep.id);
-      const bg = !unlocked
-        ? new Color(220, 224, 228, 240)
+      const done = Boolean(this.engine.completedEps[ep.id]);
+      const fill = !unlocked
+        ? new Color(220, 218, 214, 238)
         : done
-          ? new Color(213, 245, 227, 248)
-          : new Color(255, 253, 247, 248);
-      const card = this.createRoundedBox(`EpCard_${ep.id}`, 308, 148, bg, new Color(61, 43, 31, 255), 3);
+          ? new Color(224, 250, 228, 248)
+          : new Color(255, 250, 238, 248);
+      const card = this.createRoundedBox(
+        `EpCard_${ep.id}`,
+        172,
+        146,
+        fill,
+        unlocked ? new Color(88, 62, 42, 255) : new Color(145, 145, 145, 255),
+        2.5
+      );
       card.setParent(this.uiLayer!);
-      card.setPosition(x, y, 0);
-
-      const tLbl = this.createLabel(card, ep.title, 16, new Color(61, 43, 31, 255), 286);
-      tLbl.node.setPosition(0, 44, 0);
-
-      const pLbl = this.createLabel(card, `终局：${ep.puzzleTitle}`, 14, new Color(36, 113, 163, 255), 282);
-      pLbl.node.setPosition(0, 8, 0);
-
-      const stText = !unlocked
-        ? `需先通关第 ${ep.id - 1} 话解锁`
-        : done
-          ? '✓ 已破案（可重玩挑战 S 级）'
-          : '▶ 点击开始调查';
-      const stCol = !unlocked
-        ? new Color(120, 128, 134, 255)
-        : done
-          ? new Color(30, 132, 73, 255)
-          : new Color(180, 105, 14, 255);
-      const sLbl = this.createLabel(card, stText, 14, stCol, 282);
-      sLbl.node.setPosition(0, -34, 0);
-
-      card.on(Node.EventType.TOUCH_END, () => {
-        const ok = this.engine.startEpisode(idx);
-        if (ok) this.renderCurrentScreen();
-        else this.syncToastAndCoins();
+      card.setPosition(cx, cy, 0);
+      const status = !unlocked ? '🔒 未解锁' : done ? '★ 已破案' : '▶ 可挑战';
+      this.createLabel(
+        card,
+        `${ep.shortTitle}\nLv.${ep.difficulty} ｜ ${status}\n${ep.puzzleTitle}`,
+        14,
+        unlocked ? new Color(56, 38, 24, 255) : new Color(115, 115, 115, 255),
+        156
+      );
+      card.on(Input.EventType.TOUCH_END, () => {
+        if (this.engine.startEpisode(ep.id - 1)) {
+          this.renderCurrentScreen();
+        } else {
+          this.syncToastAndCoins();
+        }
       });
     });
   }
-
 
   private renderPlayground() {
     this.setBackground('office');
@@ -618,6 +636,26 @@ export class HuluBaoApp extends Component {
       this.engine.startRandomPlaygroundPuzzle();
       this.renderCurrentScreen();
     });
+
+    // Difficulty selector (Lv.1..Lv.6 for 8-12yo) along bottom-right above ToastBar
+    for (let lv = 1; lv <= 6; lv++) {
+      const active = this.engine.playgroundDifficulty === lv;
+      const pill = this.createRoundedBox(
+        `PGDiff_${lv}`,
+        84,
+        34,
+        active ? new Color(224, 107, 88, 255) : new Color(255, 249, 236, 240),
+        new Color(61, 43, 31, 255),
+        active ? 3 : 2
+      );
+      pill.setParent(this.uiLayer!);
+      pill.setPosition(-120 + (lv - 1) * 96, -214, 0);
+      this.createLabel(pill, `Lv.${lv}`, 15, active ? new Color(255, 255, 255, 255) : new Color(61, 43, 31, 255), 76);
+      pill.on(Input.EventType.TOUCH_END, () => {
+        this.engine.setPlaygroundDifficulty(lv);
+        this.renderCurrentScreen();
+      });
+    }
   }
 
   private renderOffice() {
@@ -675,53 +713,50 @@ export class HuluBaoApp extends Component {
   }
 
   private renderTownExplore() {
-    this.setBackground('town');
-    STAGE_PLACEMENTS.town_explore.forEach((p, idx) => {
-      this.spawnActor(p.key, p.rx, p.footRy, p.heightRatio, {
-        flipX: p.flipX,
-        phase: idx * 0.9,
-        onTap: () => {
-          this.engine.talkToNpc(p.key, p.label);
-          this.renderCurrentScreen();
-        },
-      });
+    this.setBackground(this.engine.ep.mainScene);
+    const list = this.engine.ep.testimonies;
+    const cols = list.length <= 4 ? 2 : 3;
+    const cardW = cols === 2 ? 390 : 286;
+    const stepX = cols === 2 ? 420 : 304;
+    const startX = 120 - ((cols - 1) * stepX) / 2;
 
-      const testimony = this.engine.ep.testimonies.find((t) => t.npcKey === p.key);
-      if (testimony && this.uiLayer) {
-        const done = !!this.engine.sideDone[testimony.id];
-        const cx = (p.rx - 0.5) * DESIGN_W;
-        const headY = (0.5 - p.footRy + p.heightRatio) * DESIGN_H + 18;
-        const pill = this.createRoundedBox(
-          `Status_${p.key}`,
-          92,
-          28,
-          done ? new Color(213, 245, 227, 244) : new Color(255, 243, 205, 248),
-          done ? new Color(30, 132, 73, 255) : new Color(180, 105, 14, 255),
-          2
-        );
-        pill.setParent(this.uiLayer);
-        pill.setPosition(cx, headY, 0);
-        this.createLabel(
-          pill,
-          done ? '✓ 已录' : '？证言',
-          14,
-          done ? new Color(30, 132, 73, 255) : new Color(180, 105, 14, 255),
-          80
-        );
-      }
+    list.forEach((t, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = startX + col * stepX;
+      const cy = row === 0 ? 114 : -48;
+      const done = Boolean(this.engine.sideDone[t.npcKey]);
+      const card = this.createRoundedBox(
+        `WitnessCard_${t.npcKey}`,
+        cardW,
+        134,
+        done ? new Color(224, 250, 228, 248) : new Color(255, 250, 238, 248),
+        done ? new Color(42, 146, 72, 255) : new Color(88, 62, 42, 255),
+        2.5
+      );
+      card.setParent(this.uiLayer!);
+      card.setPosition(cx, cy, 0);
+      const status = done ? '✓ 已录口供' : '● 点击询问口供';
+      const body = done ? `「${t.quote}」` : `身份：${t.role}（必须询问全部嫌疑人才能进现场）`;
+      this.createLabel(card, `${t.speaker} · ${status}\n${body}`, 14, new Color(56, 38, 24, 255), cardW - 24);
+      card.on(Input.EventType.TOUCH_END, () => {
+        this.engine.talkToNpc(t.npcKey, t.speaker);
+        this.renderCurrentScreen();
+      });
     });
 
-    const readyInv = this.engine.canEnterInvestigation();
+    const ready = this.engine.canEnterInvestigation();
     this.createButton(
-      readyInv ? '证言齐备！进入现场搜证 ›' : `先听完 3 位证言 (${this.engine.testimonyCount}/3)`,
-      430,
-      -DESIGN_H / 2 + 100,
-      284,
-      52,
-      readyInv ? new Color(88, 214, 141, 255) : new Color(213, 219, 219, 245),
+      ready
+        ? '全员口供已录！进入现场勘查 ›'
+        : `问完全员口供解锁 (${this.engine.testimonyCount}/${list.length})`,
+      120,
+      -214,
+      340,
+      50,
+      ready ? new Color(88, 214, 141, 255) : new Color(196, 192, 184, 255),
       () => {
-        const ok = this.engine.enterInvestigation();
-        if (ok) this.renderCurrentScreen();
+        if (this.engine.enterInvestigation()) this.renderCurrentScreen();
         else this.syncToastAndCoins();
       }
     );
@@ -910,35 +945,46 @@ export class HuluBaoApp extends Component {
 
   private renderSuspectLineup() {
     this.setBackground('office');
-    const clueNames = this.engine.ep.clues.map((c) => c.label).join(' + ');
-    const title = this.createRoundedBox('LineupTitle', 740, 52, new Color(255, 253, 247, 244), new Color(61, 43, 31, 255), 3);
-    title.setParent(this.uiLayer!);
-    title.setPosition(90, 195, 0);
-    this.createLabel(title, `结合证言与「${clueNames}」，谁是真凶？`, 17, new Color(61, 43, 31, 255), 710);
+    const suspects = this.engine.shuffledSuspects.length
+      ? this.engine.shuffledSuspects
+      : this.engine.ep.suspects;
+    const cols = suspects.length <= 4 ? 2 : 3;
+    const cardW = cols === 2 ? 390 : 286;
+    const stepX = cols === 2 ? 420 : 304;
+    const startX = 120 - ((cols - 1) * stepX) / 2;
 
-    const rxList = [0.34, 0.52, 0.70, 0.88];
-    this.engine.shuffledSuspects.forEach((s: EpisodeSuspect, idx: number) => {
-      const rx = rxList[idx] ?? 0.34 + idx * 0.18;
-      const picked = this.engine.suspectPicked === s.key;
-      this.spawnActor(s.key, rx, 0.71, 0.41, {
-        phase: idx * 0.8,
-        onTap: () => {
-          this.engine.pickSuspect(s);
-          this.renderCurrentScreen();
-        },
-      });
-      this.createButton(
-        s.name,
-        (rx - 0.5) * DESIGN_W,
-        -DESIGN_H / 2 + 114,
-        178,
-        44,
-        picked ? (s.isCulprit ? new Color(88, 214, 141, 255) : new Color(245, 183, 177, 255)) : new Color(255, 255, 255, 246),
-        () => {
-          this.engine.pickSuspect(s);
-          this.renderCurrentScreen();
-        }
+    const hdr = this.createRoundedBox('SuspectHdr', 780, 48, new Color(255, 250, 236, 248), new Color(88, 62, 42, 255), 2.5);
+    hdr.setParent(this.uiLayer!);
+    hdr.setPosition(120, 224, 0);
+    this.createLabel(hdr, `已询问全部 ${suspects.length} 位嫌疑人口供！请结合物证指认唯一真凶：`, 18, new Color(58, 38, 22, 255), 750);
+
+    suspects.forEach((s: EpisodeSuspect, idx: number) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = startX + col * stepX;
+      const cy = row === 0 ? 84 : -86;
+      const pickedWrong = this.engine.suspectPicked === s.name && !s.isCulprit;
+      const card = this.createRoundedBox(
+        `SuspectCard_${idx}`,
+        cardW,
+        140,
+        pickedWrong ? new Color(250, 219, 216, 248) : new Color(255, 250, 238, 248),
+        pickedWrong ? new Color(176, 58, 46, 255) : new Color(88, 62, 42, 255),
+        2.5
       );
+      card.setParent(this.uiLayer!);
+      card.setPosition(cx, cy, 0);
+      this.createLabel(
+        card,
+        `${s.name}（${s.role}）\n特征：${s.trait}\n${pickedWrong ? '✗ 已排除' : '点击指认为真凶'}`,
+        14,
+        new Color(56, 38, 24, 255),
+        cardW - 24
+      );
+      card.on(Input.EventType.TOUCH_END, () => {
+        this.engine.pickSuspect(s);
+        this.renderCurrentScreen();
+      });
     });
   }
 
@@ -1086,7 +1132,7 @@ export class HuluBaoApp extends Component {
     this.spawnActor('char_pupu', 0.5, 0.8, 0.56, { phase: 0 });
     this.spawnActor(this.engine.ep.culpritKey, 0.74, 0.78, 0.44, { flipX: true, dim: isWin, phase: 1.8 });
 
-    const { score, maxScore, passScore, tier } = this.engine.getScoreAndTier();
+    const { score, deductionScore, puzzleScore, maxScore, passScore, tier } = this.engine.getScoreAndTier();
     const totalMistakes = this.engine.wrongGuesses + this.engine.missCount;
 
     const banner = this.createRoundedBox(
@@ -1101,7 +1147,7 @@ export class HuluBaoApp extends Component {
     banner.setPosition(0, 204, 0);
     this.createLabel(
       banner,
-      `${tier}（推理分 ${score}/${maxScore} · 及格线 ${passScore} · 失误 ${totalMistakes} 次）`,
+      `评级 ${tier}（推理 ${deductionScore} + 游戏 ${puzzleScore} = 总分 ${score}/${maxScore} · 及格线 ${passScore}）`,
       19,
       isWin ? new Color(61, 43, 31, 255) : new Color(146, 43, 33, 255),
       784

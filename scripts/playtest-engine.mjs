@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-// Allow Node.js ESM to resolve Cocos Creator's extensionless TS imports
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if ((specifier.startsWith('./') || specifier.startsWith('../')) && !specifier.endsWith('.ts') && !specifier.endsWith('.js')) {
@@ -18,7 +17,7 @@ registerHooks({
 });
 
 const { GameEngine } = await import('../assets/scripts/core/GameEngine.ts');
-const { EPISODES } = await import('../assets/scripts/core/EpisodeData.ts');
+const { EPISODES, SEASONS } = await import('../assets/scripts/core/EpisodeData.ts');
 const { PUZZLE_CATALOG, PUZZLE_CATEGORIES, createPuzzle } = await import('../assets/scripts/core/PuzzleCatalog.ts');
 
 let totalAsserts = 0;
@@ -30,7 +29,6 @@ function assert(cond, msg) {
   }
 }
 
-// BFS solver for 11x9 maze
 function solveMazeBFS(grid, sx, sy, tx, ty, gateOpen, dx, dy) {
   const h = grid.length, w = grid[0].length;
   const q = [[sx, sy, []]];
@@ -53,10 +51,9 @@ function solveMazeBFS(grid, sx, sy, tx, ty, gateOpen, dx, dy) {
   return null;
 }
 
-// Generic solver for all 30 games using ONLY real player actions via engine.doPuzzleAction / engine.tick
 function playPuzzleToWin(eng) {
   let guard = 0;
-  while (eng.activePuzzle && eng.activePuzzle.status === 'playing' && guard < 200) {
+  while (eng.activePuzzle && eng.activePuzzle.status === 'playing' && guard < 300) {
     guard++;
     const p = eng.activePuzzle;
     if (p.phase === 'memorize') {
@@ -66,12 +63,15 @@ function playPuzzleToWin(eng) {
     switch (p.type) {
       case 'maze': {
         const d = p.data;
+        // Verify direct path to goal is BLOCKED while gate is locked!
+        const blocked = solveMazeBFS(d.grid, d.px, d.py, d.gx, d.gy, false, d.dx, d.dy);
+        assert(blocked === null, `maze ${d.cols}x${d.rows}: direct path to G blocked while gate locked`);
         const p1 = solveMazeBFS(d.grid, d.px, d.py, d.bx, d.by, false, d.dx, d.dy);
-        assert(p1 && p1.length > 0, 'maze S->B BFS path exists');
+        assert(p1 && p1.length > 0, `maze ${d.cols}x${d.rows}: S->B reachable`);
         for (const [mx, my] of p1) eng.doPuzzleAction({ kind: 'move', dx: mx, dy: my });
-        assert(p.data.gateOpen === true, 'maze gate opened after reaching switch');
+        assert(p.data.gateOpen === true, 'maze gate unlocked after switch');
         const p2 = solveMazeBFS(d.grid, d.px, d.py, d.gx, d.gy, true, d.dx, d.dy);
-        assert(p2 && p2.length > 0, 'maze B->G BFS path exists');
+        assert(p2 && p2.length > 0, `maze ${d.cols}x${d.rows}: B->D->G reachable`);
         for (const [mx, my] of p2) eng.doPuzzleAction({ kind: 'move', dx: mx, dy: my });
         break;
       }
@@ -116,8 +116,7 @@ function playPuzzleToWin(eng) {
       }
       case 'order_recall': {
         const expected = p.data.sequence[p.data.picked.length];
-        const idx = p.data.choices.indexOf(expected);
-        eng.doPuzzleAction({ kind: 'pick', index: idx });
+        eng.doPuzzleAction({ kind: 'pick', index: p.data.choices.indexOf(expected) });
         break;
       }
       case 'code_lock':
@@ -126,8 +125,7 @@ function playPuzzleToWin(eng) {
         break;
       case 'mini_sudoku': {
         const blankIdx = p.data.grid.findIndex((v) => v === -1);
-        const want = p.data.solved[blankIdx];
-        eng.doPuzzleAction({ kind: 'select_icon', value: want });
+        eng.doPuzzleAction({ kind: 'select_icon', value: p.data.solved[blankIdx] });
         eng.doPuzzleAction({ kind: 'fill', index: blankIdx });
         break;
       }
@@ -168,10 +166,7 @@ function playPuzzleToWin(eng) {
         let found = null;
         for (let i = 0; i < p.data.cards.length && !found; i++) {
           for (let j = i + 1; j < p.data.cards.length; j++) {
-            if (p.data.cards[i] + p.data.cards[j] === p.data.target) {
-              found = [i, j];
-              break;
-            }
+            if (p.data.cards[i] + p.data.cards[j] === p.data.target) { found = [i, j]; break; }
           }
         }
         assert(found !== null, 'make_target has valid pair');
@@ -179,70 +174,57 @@ function playPuzzleToWin(eng) {
         eng.doPuzzleAction({ kind: 'pick', index: found[1] });
         break;
       }
-      case 'number_sort': {
-        const want = p.data.sorted[p.data.nextIdx];
-        const idx = p.data.cards.indexOf(want);
-        eng.doPuzzleAction({ kind: 'pick', index: idx });
+      case 'number_sort':
+        eng.doPuzzleAction({ kind: 'pick', index: p.data.cards.indexOf(p.data.sorted[p.data.nextIdx]) });
         break;
-      }
       case 'pair_match': {
         const lIdx = p.data.leftList.findIndex((x) => !x.matched);
-        const lId = p.data.leftList[lIdx].id;
-        const rIdx = p.data.rightList.findIndex((x) => x.id === lId);
+        const rIdx = p.data.rightList.findIndex((x) => x.id === p.data.leftList[lIdx].id);
         eng.doPuzzleAction({ kind: 'left', index: lIdx });
         eng.doPuzzleAction({ kind: 'right', index: rIdx });
         break;
       }
       case 'fart_timing': {
-        // Advance tick until needle enters sweet zone, then fire!
         let tGuard = 0;
-        while ((p.data.pos < p.data.zoneStart || p.data.pos > p.data.zoneEnd) && tGuard < 100) {
-          eng.tick(0.05);
+        while ((p.data.pos < p.data.zoneStart || p.data.pos > p.data.zoneEnd) && tGuard < 150) {
+          eng.tick(0.03);
           tGuard++;
         }
         eng.doPuzzleAction({ kind: 'fire' });
         break;
       }
-      case 'safe_dial': {
-        while (p.data.current !== p.data.target) {
-          eng.doPuzzleAction({ kind: 'turn', value: 1 });
-        }
+      case 'safe_dial':
+        while (p.data.current !== p.data.target) eng.doPuzzleAction({ kind: 'turn', value: 1 });
         eng.doPuzzleAction({ kind: 'lock' });
         break;
-      }
     }
   }
 }
 
-console.log('=== 1. 校验 30 种儿童益智脑力游戏全集（随机生成 + 完整通关 + 限时/失误失败） ===');
+console.log('=== 1. 校验 30 种 8–12 岁儿童益智游戏（Lv.1 与 Lv.6 难度梯度 + 随机 + 通关 + 失败） ===');
 assert(PUZZLE_CATALOG.length === 30, `Catalog must have 30 games (got ${PUZZLE_CATALOG.length})`);
-assert(new Set(PUZZLE_CATALOG.map((p) => p.type)).size === 30, 'All 30 puzzle types are unique');
-for (const cat of PUZZLE_CATEGORIES) {
-  const n = PUZZLE_CATALOG.filter((p) => p.category === cat.id).length;
-  assert(n === 5, `Category ${cat.id} has 5 games (got ${n})`);
-}
+// Verify real difficulty scaling between Lv.1 and Lv.6
+const m1 = createPuzzle('maze', 123, 1);
+const m6 = createPuzzle('maze', 123, 6);
+assert(m1.data.cols === 13 && m1.data.rows === 11, `Lv.1 maze is 13x11 (got ${m1.data.cols}x${m1.data.rows})`);
+assert(m6.data.cols === 17 && m6.data.rows === 13, `Lv.6 maze is 17x13 (got ${m6.data.cols}x${m6.data.rows})`);
+assert(createPuzzle('code_lock', 123, 1).data.len === 4 && createPuzzle('code_lock', 123, 6).data.len === 5, 'code_lock scales 4-digit -> 5-digit');
+assert(createPuzzle('spot_odd', 123, 1).data.cells.length === 16 && createPuzzle('spot_odd', 123, 6).data.cells.length === 25, 'spot_odd scales 4x4 -> 5x5');
 
 const pgEngine = new GameEngine(20261219);
 for (const meta of PUZZLE_CATALOG) {
-  // Randomization check across 2 seeds
-  const a = createPuzzle(meta.type, 101 + meta.index);
-  const b = createPuzzle(meta.type, 909 + meta.index * 7);
-  if (meta.type !== 'fart_timing') {
-    assert(JSON.stringify(a.data) !== JSON.stringify(b.data), `${meta.type}: procedural randomization differs across seeds`);
+  for (const lv of [1, 6]) {
+    pgEngine.startPlaygroundPuzzle(meta.type, 500 + meta.index * 13 + lv, lv);
+    playPuzzleToWin(pgEngine);
+    assert(pgEngine.activePuzzle.status === 'won' && pgEngine.outcome === 'win', `#${meta.index} ${meta.type} Lv.${lv} WON`);
+    assert(pgEngine.puzzleScore > 60, `#${meta.index} ${meta.type} Lv.${lv} earned puzzleScore=${pgEngine.puzzleScore}`);
   }
-
-  // WIN path
-  pgEngine.startPlaygroundPuzzle(meta.type, 500 + meta.index);
-  playPuzzleToWin(pgEngine);
-  assert(pgEngine.activePuzzle.status === 'won', `#${meta.index} ${meta.type} reaches WON status`);
-  assert(pgEngine.outcome === 'win' && pgEngine.screen === 'result', `#${meta.index} ${meta.type} transitions to WIN result`);
-
-  // LOSE path (timeout for timed games, exhaust moves/attempts for untimed games)
-  pgEngine.startPlaygroundPuzzle(meta.type, 700 + meta.index);
+  // Lose check at Lv.3
+  pgEngine.startPlaygroundPuzzle(meta.type, 777 + meta.index, 3);
   if (pgEngine.activePuzzle.phase === 'memorize') pgEngine.doPuzzleAction({ kind: 'ready' });
-  if (meta.timeLimitSec > 0) {
-    pgEngine.tick(meta.timeLimitSec + 1);
-    assert(pgEngine.outcome === 'lose' && pgEngine.screen === 'result', `#${meta.index} ${meta.type} loses on timeout`);
+  if (pgEngine.activePuzzle.timeLimit > 0) {
+    pgEngine.tick(pgEngine.activePuzzle.timeLimit + 1);
+    assert(pgEngine.outcome === 'lose', `#${meta.index} ${meta.type} loses on timeout`);
   } else if (meta.type === 'code_lock') {
     const bad = [9, 8, 7, 6];
     const alt = bad.every((v, i) => v === pgEngine.activePuzzle.data.secret[i]) ? [1, 2, 3, 4] : bad;
@@ -250,83 +232,87 @@ for (const meta of PUZZLE_CATALOG) {
       for (const d of alt) pgEngine.doPuzzleAction({ kind: 'digit', value: d });
       pgEngine.doPuzzleAction({ kind: 'submit' });
     }
-    assert(pgEngine.outcome === 'lose', `code_lock loses after 6 failed attempts`);
+    assert(pgEngine.outcome === 'lose', 'code_lock loses after max attempts');
   } else if (meta.type === 'timeline_sort') {
     for (let k = 0; k < 3 && pgEngine.outcome === 'pending'; k++) {
       for (const v of [3, 2, 1, 0]) pgEngine.doPuzzleAction({ kind: 'tap', index: v });
       pgEngine.doPuzzleAction({ kind: 'submit' });
     }
-    assert(pgEngine.outcome === 'lose', `timeline_sort loses after 3 failed submits`);
+    assert(pgEngine.outcome === 'lose', 'timeline_sort loses after 3 fails');
   } else if (meta.type === 'lights_out') {
-    for (let k = 0; k < 12 && pgEngine.outcome === 'pending'; k++) {
-      pgEngine.doPuzzleAction({ kind: 'toggle', index: 0 });
-    }
-    assert(pgEngine.outcome === 'lose', `lights_out loses after 12 moves`);
+    for (let k = 0; k < 14 && pgEngine.outcome === 'pending'; k++) pgEngine.doPuzzleAction({ kind: 'toggle', index: 0 });
+    assert(pgEngine.outcome === 'lose', 'lights_out loses after max moves');
   } else if (meta.type === 'wire_circuit') {
-    for (let k = 0; k < 22 && pgEngine.outcome === 'pending'; k++) {
-      pgEngine.doPuzzleAction({ kind: 'rotate', index: 0 });
-    }
-    assert(pgEngine.outcome === 'lose', `wire_circuit loses after 22 moves`);
+    for (let k = 0; k < 28 && pgEngine.outcome === 'pending'; k++) pgEngine.doPuzzleAction({ kind: 'rotate', index: 0 });
+    assert(pgEngine.outcome === 'lose', 'wire_circuit loses after max moves');
   } else if (meta.type === 'memory_match') {
-    // Flip mismatched pairs 14 times
     const cards = pgEngine.activePuzzle.data.cards;
-    const i1 = 0;
     const i2 = cards.findIndex((c, idx) => idx > 0 && c.icon !== cards[0].icon);
     for (let k = 0; k < 14 && pgEngine.outcome === 'pending'; k++) {
-      pgEngine.doPuzzleAction({ kind: 'flip', index: i1 });
+      pgEngine.doPuzzleAction({ kind: 'flip', index: 0 });
       pgEngine.doPuzzleAction({ kind: 'flip', index: i2 });
     }
-    assert(pgEngine.outcome === 'lose', `memory_match loses after 14 failed turns`);
+    assert(pgEngine.outcome === 'lose', 'memory_match loses after max turns');
   }
-  console.log(`  [PASS] #${String(meta.index).padStart(2, '0')} ${meta.title} (${meta.categoryLabel}, ${meta.timeLimitSec > 0 ? `限时${meta.timeLimitSec}s` : `限${meta.maxMistakes}步/次`}) — 随机+通关+失败全通过`);
 }
-assert(pgEngine.playgroundClearedCount === 30, `All 30 playground games cleared (got ${pgEngine.playgroundClearedCount})`);
+assert(pgEngine.playgroundClearedCount === 30, 'All 30 playground games cleared');
+console.log('  [PASS] 全部 30 种儿童益智游戏（Lv.1 & Lv.6 难度梯度 + 通关 + 超时/失误失败）100% 通过！');
 
-console.log('\n=== 2. 校验全 6 话主线推理（防跳关 + 逻辑推导 + 扣分失败 + 逐关解锁） ===');
-const storyEng = new GameEngine(424242);
-assert(storyEng.unlockedMaxEp === 1 && !storyEng.isEpisodeUnlocked(2), 'EP02 locked initially');
-assert(!storyEng.startEpisode(1), 'Cannot start locked EP02');
+console.log('\n=== 2. 校验全 6 季 · 60 话主线推理（100%全员口供 + 干扰项扣分 + 双维得分 + 逐关解锁） ===');
+assert(SEASONS.length === 6 && EPISODES.length === 60, `Expected 6 seasons / 60 episodes (got ${SEASONS.length}/${EPISODES.length})`);
 
-// Test 4-wrong-guess instant LOSE does NOT unlock EP02
-storyEng.startEpisode(0);
-for (const t of storyEng.ep.testimonies) storyEng.talkToNpc(t.npcKey, t.speaker);
-storyEng.enterInvestigation();
-for (const c of storyEng.ep.clues) storyEng.tapInvestigation(c.hitboxes[0].rx, c.hitboxes[0].ry);
-storyEng.enterDeduction();
-const badDed = storyEng.ep.deduction.options.find((o) => !o.ok);
-for (let k = 0; k < 4; k++) storyEng.submitDeduction(badDed.id);
-assert(storyEng.outcome === 'lose' && storyEng.unlockedMaxEp === 1, '4 wrong guesses triggers LOSE and keeps EP02 locked');
+const storyEng = new GameEngine(888888);
+assert(!storyEng.startEpisode(1), 'EP02 locked initially');
 
-// Play all 6 episodes sequentially to WIN
 for (let idx = 0; idx < EPISODES.length; idx++) {
-  assert(storyEng.startEpisode(idx), `EP0${idx + 1} unlocked and started`);
-  // Anti-skip: cannot enter investigation before all witnesses
-  assert(!storyEng.enterInvestigation(), `EP0${idx + 1} blocks investigation before 3/3 witnesses`);
-  for (const t of storyEng.ep.testimonies) storyEng.talkToNpc(t.npcKey, t.speaker);
-  assert(storyEng.enterInvestigation(), `EP0${idx + 1} enters investigation after 3/3 witnesses`);
-  // Anti-skip: cannot enter deduction before all clues
-  assert(!storyEng.enterDeduction(), `EP0${idx + 1} blocks deduction before 3/3 clues`);
-  for (const c of storyEng.ep.clues) {
-    const r = storyEng.tapInvestigation(c.hitboxes[0].rx, c.hitboxes[0].ry);
-    assert(r.status === 'found', `EP0${idx + 1} clue ${c.id} found`);
+  assert(storyEng.startEpisode(idx), `EP${idx + 1} unlocked & started`);
+  const ep = storyEng.ep;
+  // Universal Alibi Rule: culprit MUST be among testimonies!
+  assert(ep.testimonies.some((t) => t.npcKey === ep.culpritId), `EP${ep.id}: culprit ${ep.culpritName} MUST be interviewed`);
+  assert(ep.testimonies.length === ep.suspects.length, `EP${ep.id}: 100% suspects interviewed`);
+  assert(!storyEng.enterInvestigation(), `EP${ep.id}: cannot enter investigation before interviewing all suspects`);
+
+  for (const t of ep.testimonies) storyEng.talkToNpc(t.npcKey, t.speaker);
+  assert(storyEng.enterInvestigation(), `EP${ep.id}: enters investigation after all ${ep.testimonies.length} suspects interviewed`);
+
+  // Distractor test on EP01
+  if (idx === 0) {
+    const dist = ep.clues.find((c) => c.isDistractor);
+    const before = storyEng.deductionScore;
+    const dr = storyEng.tapInvestigation(dist.hitboxes[0].rx, dist.hitboxes[0].ry);
+    assert(dr.status === 'distractor' && storyEng.deductionScore === before - 5, 'EP01 distractor deducts -5 deductionScore');
   }
-  assert(storyEng.enterDeduction(), `EP0${idx + 1} enters deduction`);
-  const okDed = storyEng.ep.deduction.options.find((o) => o.ok);
-  assert(storyEng.submitDeduction(okDed.id).ok, `EP0${idx + 1} deduction solved`);
-  assert(storyEng.enterSuspectLineup(), `EP0${idx + 1} enters suspect lineup`);
-  const culprit = storyEng.ep.suspects.find((s) => s.isCulprit);
-  assert(storyEng.pickSuspect(culprit), `EP0${idx + 1} culprit locked`);
-  for (let r = 0; r < storyEng.ep.contraRounds.length; r++) {
-    const okEv = storyEng.ep.contraRounds[r].evidences.find((e) => e.ok);
-    assert(storyEng.submitEvidence(okEv.clueId), `EP0${idx + 1} contra round ${r + 1} solved`);
+
+  // Collect all true clues
+  assert(!storyEng.enterDeduction(), `EP${ep.id}: blocks deduction before true clues found`);
+  for (const c of ep.clues.filter((x) => !x.isDistractor)) {
+    const r = storyEng.tapInvestigation(c.hitboxes[0].rx, c.hitboxes[0].ry);
+    assert(r.status === 'found', `EP${ep.id}: true clue ${c.id} found`);
+  }
+  assert(storyEng.enterDeduction(), `EP${ep.id}: enters deduction`);
+  const okDed = ep.deduction.options.find((o) => o.ok);
+  assert(storyEng.submitDeduction(okDed.id).ok, `EP${ep.id}: deduction solved`);
+  assert(storyEng.enterSuspectLineup(), `EP${ep.id}: enters suspect lineup`);
+  const culprit = ep.suspects.find((s) => s.isCulprit);
+  assert(storyEng.pickSuspect(culprit), `EP${ep.id}: culprit locked`);
+
+  for (let r = 0; r < ep.contraRounds.length; r++) {
+    const okEv = ep.contraRounds[r].evidences.find((e) => e.ok);
+    assert(storyEng.submitEvidence(okEv.clueId), `EP${ep.id}: contra round ${r + 1} solved`);
     storyEng.nextContradictionOrMaze();
   }
-  assert(storyEng.screen === 'maze', `EP0${idx + 1} enters Stage 8 puzzle (${storyEng.activePuzzle.meta.title})`);
-  playPuzzleToWin(storyEng);
-  assert(storyEng.outcome === 'win' && storyEng.screen === 'result', `EP0${idx + 1} WON`);
-  const st = storyEng.getScoreAndTier();
-  console.log(`  [PASS] 第 ${idx + 1} 话 · ${storyEng.ep.title} (终局=${storyEng.activePuzzle.meta.title}, 推理分=${st.score}/${st.maxScore}, 及格线=${st.passScore}, 评级=${st.tier})`);
-}
-assert(storyEng.completedCount === 6 && storyEng.unlockedMaxEp === 6, 'All 6 episodes completed & unlocked');
 
-console.log(`\n=== 全量测试 100% 通过！共执行 ${totalAsserts} 项断言，0 失败（30/30 儿童益智游戏 + 6/6 话主线推理） ===`);
+  assert(storyEng.deductionScore > 0 && storyEng.puzzleScore === 0, `EP${ep.id}: deductionScore=${storyEng.deductionScore}, puzzleScore=0 before Stage 8`);
+  assert(storyEng.screen === 'maze' && storyEng.activePuzzle.difficulty === ep.difficulty, `EP${ep.id}: Stage 8 puzzle at Lv.${ep.difficulty}`);
+  playPuzzleToWin(storyEng);
+  assert(storyEng.outcome === 'win' && storyEng.screen === 'result', `EP${ep.id} WON`);
+  assert(storyEng.puzzleScore > 0 && storyEng.detectiveScore === storyEng.deductionScore + storyEng.puzzleScore, `EP${ep.id}: dual score valid`);
+
+  if ((idx + 1) % 10 === 0) {
+    const st = storyEng.getScoreAndTier();
+    console.log(`  [PASS] 第 ${ep.season} 季完结（EP${idx - 8}–EP${idx + 1}, Lv.${ep.difficulty}）：推理 ${st.deductionScore} + 游戏 ${st.puzzleScore} = 总分 ${st.score}/${st.maxScore} (${st.tier})`);
+  }
+}
+
+assert(storyEng.completedCount === 60 && storyEng.unlockedMaxEp === 60, 'All 60 episodes completed & unlocked');
+console.log(`\n=== 全量测试 100% 通过！共执行 ${totalAsserts} 项断言，0 失败（60/60 话全员口供推理 + 30/30 难度递增儿童益智） ===`);

@@ -202,7 +202,7 @@ export function renderPuzzleUI(p: PuzzleInstance, ctx: PuzzleRenderContext): Puz
   refs.timerLabel = ctx.createLabel(
     ctx.root,
     'PuzzleTimerLbl',
-    `#${p.meta.index} ${p.meta.title}   ${timeStr}${roundStr}${errStr}`,
+    `#${p.meta.index} ${p.meta.title} (Lv.${p.difficulty})   ${timeStr}${roundStr}${errStr}`,
     90,
     228,
     680,
@@ -344,11 +344,11 @@ export function renderPuzzleUI(p: PuzzleInstance, ctx: PuzzleRenderContext): Puz
 // ============================================================
 function renderMazeBoard(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
   const grid: string[] = p.data.grid;
-  const tile = 48;
   const cols = grid[0].length;
   const rows = grid.length;
-  const startX = -tile * cols / 2 + 10;
-  const startY = tile * rows / 2 - 22;
+  const tile = Math.min(44, Math.floor(650 / cols), Math.floor(430 / rows));
+  const startX = -tile * cols / 2 + 24;
+  const startY = tile * rows / 2 - 26;
 
   const board = new Node('MazeBoard');
   board.setParent(ctx.root);
@@ -437,28 +437,33 @@ function renderMazeBoard(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
 // 2. Spot Odd (4x4 vector icon matrix)
 // ============================================================
 function renderSpotOdd(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
-  const startX = -150;
-  const startY = 128;
-  const step = 104;
-  for (let i = 0; i < 16; i++) {
-    const col = i % 4;
-    const row = Math.floor(i / 4);
-    const cx = startX + col * step + 120;
-    const cy = startY - row * 92;
+  const cols: number = p.data.cols || 4;
+  const rows: number = p.data.rows || 4;
+  const stepX = cols >= 5 ? 92 : 104;
+  const stepY = rows >= 5 ? 76 : 92;
+  const cellW = cols >= 5 ? 80 : 90;
+  const cellH = rows >= 5 ? 66 : 80;
+  const startX = 120 - ((cols - 1) * stepX) / 2;
+  const startY = 136;
+  for (let i = 0; i < p.data.cells.length; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const cx = startX + col * stepX;
+    const cy = startY - row * stepY;
     const cell = ctx.drawRoundedPanel(
       ctx.root,
       `Odd_${i}`,
       cx,
       cy,
-      90,
-      80,
-      14,
+      cellW,
+      cellH,
+      12,
       new Color(255, 250, 236, 255),
       new Color(92, 66, 44, 255),
       2.5
     );
     const g = cell.addComponent(Graphics);
-    drawClueIcon(g, p.data.cells[i].icon, 0, 0, 1.3);
+    drawClueIcon(g, p.data.cells[i].icon, 0, 0, cols >= 5 ? 1.05 : 1.3);
     cell.on(Input.EventType.TOUCH_END, () => ctx.onAction({ kind: 'pick', index: i }));
   }
 }
@@ -675,11 +680,17 @@ function renderSimonSays(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
 // 8. Flash Grid (3x3 footprint memory)
 // ============================================================
 function renderFlashGrid(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
-  for (let i = 0; i < 9; i++) {
-    const col = i % 3;
-    const row = Math.floor(i / 3);
-    const cx = -10 + col * 130;
-    const cy = 76 - row * 112;
+  const sz: number = p.data.size || 3;
+  const step = sz === 4 ? 92 : 130;
+  const cw = sz === 4 ? 80 : 114;
+  const ch = sz === 4 ? 72 : 96;
+  const sx = 120 - ((sz - 1) * step) / 2;
+  const sy = sz === 4 ? 102 : 76;
+  for (let i = 0; i < sz * sz; i++) {
+    const col = i % sz;
+    const row = Math.floor(i / sz);
+    const cx = sx + col * step;
+    const cy = sy - row * (sz === 4 ? 82 : 112);
     const showTarget = p.phase === 'memorize' && p.data.targets.includes(i);
     const picked = p.data.picked.includes(i);
     const fill = showTarget
@@ -687,7 +698,7 @@ function renderFlashGrid(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
       : picked
         ? new Color(132, 224, 150, 255)
         : new Color(246, 238, 220, 255);
-    const cell = ctx.drawRoundedPanel(ctx.root, `Flash_${i}`, cx, cy, 114, 96, 14, fill, new Color(86, 62, 42, 255), 3);
+    const cell = ctx.drawRoundedPanel(ctx.root, `Flash_${i}`, cx, cy, cw, ch, 12, fill, new Color(86, 62, 42, 255), 3);
     if (showTarget || picked) {
       const g = cell.addComponent(Graphics);
       g.fillColor = new Color(116, 74, 42, 255);
@@ -775,7 +786,8 @@ function renderOrderRecall(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
 // ============================================================
 function renderCodeLock(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
   ctx.drawRoundedPanel(ctx.root, 'LockLeft', -60, -10, 370, 340, 18, new Color(255, 250, 238, 255), new Color(88, 62, 42, 255), 3);
-  const display = [0, 1, 2, 3].map((i) => (p.data.input[i] !== undefined ? String(p.data.input[i]) : '_')).join('  ');
+  const len = p.data.len || 4;
+  const display = Array.from({ length: len }, (_, i) => (p.data.input[i] !== undefined ? String(p.data.input[i]) : '_')).join('  ');
   ctx.drawRoundedPanel(ctx.root, 'LockLCD', -60, 114, 310, 56, 12, new Color(36, 48, 62, 255), new Color(220, 184, 96, 255), 2.5);
   ctx.createLabel(ctx.root, 'LockLCDLbl', display, -60, 114, 290, 44, 30, new Color(128, 245, 168, 255), true);
 
@@ -1208,8 +1220,9 @@ function renderSafeDial(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
   g.fill();
   g.stroke();
 
-  for (let i = 0; i < 8; i++) {
-    const ang = Math.PI / 2 - (i * Math.PI * 2) / 8;
+  const steps = p.data.steps || 8;
+  for (let i = 0; i < steps; i++) {
+    const ang = Math.PI / 2 - (i * Math.PI * 2) / steps;
     const tx = Math.cos(ang) * (radius - 22);
     const ty = Math.sin(ang) * (radius - 22);
     if (i === p.data.target) {
@@ -1221,7 +1234,7 @@ function renderSafeDial(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
   }
 
   // Current pointer arrow
-  const curAng = Math.PI / 2 - (p.data.current * Math.PI * 2) / 8;
+  const curAng = Math.PI / 2 - (p.data.current * Math.PI * 2) / steps;
   g.strokeColor = new Color(224, 62, 58, 255);
   g.lineWidth = 6;
   g.moveTo(0, 0);
