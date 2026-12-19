@@ -1,6 +1,6 @@
 /**
  * 呼噜宝 Cocos Creator 3.8.3 漫画场景与透明角色立绘清单
- * 资源统一位于 assets/images/（4 张漫画背景 + 6 张透明角色立绘）
+ * 资源统一位于 assets/resources/images/（4 张漫画背景 + 6 张透明角色立绘）
  */
 export type ComicSceneKey = 'office' | 'town' | 'bakery' | 'maze';
 export type CharacterSpriteKey =
@@ -29,11 +29,8 @@ export const CHARACTER_SPRITE_PATHS: Record<CharacterSpriteKey, string> = {
 
 export interface StageActorPlacement {
   key: CharacterSpriteKey;
-  /** 相对场景宽度的水平位置 (0..1) */
   rx: number;
-  /** 相对场景高度的脚底位置 (0..1, 底部=1) */
   footRy: number;
-  /** 相对场景高度的立绘高度比例 */
   heightRatio: number;
   flipX?: boolean;
   label: string;
@@ -42,7 +39,7 @@ export interface StageActorPlacement {
 /**
  * 统一角色编排配置：
  * - 呼噜宝：用户参考图版本（黑偏分短发 + 千鸟格小帽 + 下巴双瓣屁屁脸 + 放大镜）
- * - 布朗：统一为直立深棕小狗助手（不再出现熊/狗混用）
+ * - 布朗：统一为直立小熊助手（圆耳小熊 + 蓝灰格纹报童帽 + 牛仔背带裤 + 笔记本）
  */
 export const STAGE_PLACEMENTS: Record<'hub' | 'office' | 'town_explore' | 'contradiction', StageActorPlacement[]> = {
   hub: [
@@ -54,12 +51,12 @@ export const STAGE_PLACEMENTS: Record<'hub' | 'office' | 'town_explore' | 'contr
   office: [
     { key: 'char_pupu', rx: 0.26, footRy: 0.84, heightRatio: 0.58, label: '呼噜宝' },
     { key: 'char_apprentice', rx: 0.54, footRy: 0.86, heightRatio: 0.54, label: '见习小助手' },
-    { key: 'char_brown', rx: 0.8, footRy: 0.84, heightRatio: 0.48, flipX: true, label: '布朗' },
+    { key: 'char_brown', rx: 0.8, footRy: 0.84, heightRatio: 0.5, flipX: true, label: '布朗' },
   ],
   town_explore: [
     { key: 'char_pupu', rx: 0.14, footRy: 0.86, heightRatio: 0.52, label: '呼噜宝' },
     { key: 'char_baker', rx: 0.36, footRy: 0.83, heightRatio: 0.46, label: '面包屋老板' },
-    { key: 'char_brown', rx: 0.58, footRy: 0.82, heightRatio: 0.44, label: '布朗' },
+    { key: 'char_brown', rx: 0.58, footRy: 0.82, heightRatio: 0.46, label: '布朗' },
     { key: 'char_police', rx: 0.8, footRy: 0.83, heightRatio: 0.46, flipX: true, label: '汪汪警官' },
   ],
   contradiction: [
