@@ -1,5 +1,6 @@
-// 呼噜宝微信小游戏 · 主入口（模块化 Q 版高完成度垂直切片）
-// 兼容零构建直接在微信开发者工具运行 & 动态横竖屏/iPad 4:3 自适应。
+// 呼噜宝微信小游戏 · 主入口（模块化 Q 版高完成度垂直切片 · V2.2 剧情+多谜题版）
+// 流程：大厅 -> 定制小助手 -> 开场剧情引导(4幕) -> 小镇探索(3支线+小鸭+小脚印)
+//       -> 面包屋放大镜搜证 -> 指出矛盾 -> 案发前后找不同 -> 实时拼画像 -> 11×9 迷宫 -> 必杀技演出
 
 const { COLORS, roundRect, vibrate } = require('./src/ui/draw-utils');
 const {
@@ -16,8 +17,15 @@ const {
   MAZE_ITEMS,
   NOTEBOOK_SHOP,
 } = require('./src/data/ep01');
+const {
+  SEASON_STORIES,
+  EP01_INTRO_DIALOGUES,
+  EP01_CONTRADICTION,
+  EP01_SPOT_DIFF,
+} = require('./src/data/story-season');
 const { renderHub, renderAvatar, renderExplore, renderNotebook } = require('./src/scenes/core-scenes');
 const { renderPhoto, renderSketch, renderMaze, renderResult } = require('./src/scenes/play-scenes');
+const { renderStoryIntro, renderContradiction, renderSpotDiff, renderStoryList } = require('./src/scenes/extra-puzzles');
 
 const canvas = wx.createCanvas();
 const ctx = canvas.getContext('2d');
@@ -55,13 +63,19 @@ function writeSave(save) {
 }
 
 const state = {
-  screen: 'hub', // 'hub' | 'avatar' | 'explore' | 'photo' | 'sketch' | 'maze' | 'notebook' | 'result'
+  screen: 'hub',
   mode: 'pure',
   save: loadSave(),
   avatar: { hair: 'round', outfit: 'sky' },
   sideDone: {},
   showGuide: true,
-  toast: '欢迎来到呼噜宝侦探事务所！点「开始第 1 话」出发吧',
+  toast: '欢迎来到呼噜宝侦探事务所！点「开始第 1 话」或「10 篇剧情图」',
+
+  dialogueIdx: 0,
+  contraPicked: '',
+  contraSolved: false,
+  spotFound: {},
+  storyPage: 0,
 
   zoom: 1.0,
   lensPos: { rx: 0.5, ry: 0.55 },
@@ -87,6 +101,7 @@ const state = {
 
 let hitBoxes = [];
 let photoViewport = null;
+let spotViewport = null;
 let mazeMetrics = null;
 let animTime = 0;
 
@@ -160,9 +175,13 @@ function render() {
 
   if (state.screen === 'hub') renderHub(ctx, hitBoxes, W, H, padX, padY, state, animTime);
   else if (state.screen === 'avatar') renderAvatar(ctx, hitBoxes, W, H, padX, padY, state, animTime);
+  else if (state.screen === 'story') renderStoryIntro(ctx, hitBoxes, W, H, padX, padY, state, animTime);
   else if (state.screen === 'explore') renderExplore(ctx, hitBoxes, W, H, padX, padY, state, animTime);
   else if (state.screen === 'photo') photoViewport = renderPhoto(ctx, hitBoxes, W, H, padX, padY, state);
+  else if (state.screen === 'contradiction') renderContradiction(ctx, hitBoxes, W, H, padX, padY, state, animTime);
+  else if (state.screen === 'spot_diff') spotViewport = renderSpotDiff(ctx, hitBoxes, W, H, padX, padY, state);
   else if (state.screen === 'sketch') renderSketch(ctx, hitBoxes, W, H, padX, padY, state);
+  else if (state.screen === 'stories') renderStoryList(ctx, hitBoxes, W, H, padX, padY, state);
   else if (state.screen === 'maze') mazeMetrics = renderMaze(ctx, hitBoxes, W, H, padX, padY, state, animTime);
   else if (state.screen === 'notebook') renderNotebook(ctx, hitBoxes, W, H, padX, padY, state);
   else if (state.screen === 'result') renderResult(ctx, hitBoxes, W, H, padX, padY, state, animTime);
@@ -211,7 +230,7 @@ function finishEpisode(cleared) {
 
   state.result = { inferenceScore: infScore, tierLabel, mazeScore: totalMaze, rank, coins, cleared };
   state.screen = 'result';
-  state.toast = '成绩与金币已自动保存至秘密侦探手册';
+  state.toast = '掉落预告函碎片①：「当胡萝卜」｜ 成绩已存入手册';
   vibrate(cleared ? 'medium' : 'light');
 }
 
@@ -287,8 +306,26 @@ function handlePhotoTap(clientX, clientY) {
     state.photoFound[hit.id] = true;
     state.photoMiss = 0;
     const total = Object.keys(state.photoFound).length;
-    state.toast = total >= 3 ? '3 条线索集齐！点右侧「去拼画像」' : `${hit.msg} (${total}/3)`;
+    state.toast = total >= 3 ? '3 条线索集齐！点右侧「去质问证人」' : `${hit.msg} (${total}/3)`;
     vibrate('medium');
+  }
+  return true;
+}
+
+function handleSpotTap(clientX, clientY) {
+  if (!spotViewport) return false;
+  const { x, y, w, h } = spotViewport;
+  if (clientX < x || clientX > x + w || clientY < y || clientY > y + h) return false;
+  const rx = (clientX - x) / w;
+  const ry = (clientY - y) / h;
+  const hit = EP01_SPOT_DIFF.diffs.find((d) => Math.hypot(rx - d.rx, ry - d.ry) <= d.r);
+  if (hit && !state.spotFound[hit.id]) {
+    state.spotFound[hit.id] = true;
+    const total = Object.keys(state.spotFound).length;
+    state.toast = total >= 3 ? '3 处不同全部找到！点「去拼画像」' : `圈对了！「${hit.label}」(${total}/3)`;
+    vibrate('medium');
+  } else if (!hit) {
+    state.toast = '这里和案发前一样哦，再仔细比对一下右侧！';
   }
   return true;
 }
@@ -309,12 +346,29 @@ wx.onTouchStart((res) => {
       stopMazeTimer();
       state.screen = 'hub';
       state.toast = '已返回大厅';
+    } else if (b.id === 'open_stories') {
+      state.storyPage = 0;
+      state.screen = 'stories';
+      state.toast = '第一季 6 话主线 + 4 篇番外，后续话数持续扩展';
+    } else if (b.id === 'story_prev_page') {
+      state.storyPage = Math.max(0, (state.storyPage || 0) - 1);
+    } else if (b.id === 'story_next_page') {
+      const maxP = Math.ceil(SEASON_STORIES.length / 4) - 1;
+      state.storyPage = Math.min(maxP, (state.storyPage || 0) + 1);
     } else if (b.id === 'start_ep01') {
       state.screen = 'avatar';
       state.toast = '先给见习小助手挑一套造型吧！';
-    } else if (b.id === 'quick_explore' || b.id === 'go_explore') {
-      state.screen = 'explore';
-      state.toast = '跟着小脚印逛逛小镇，顺手完成 3 位委托人任务！';
+    } else if (b.id === 'go_story') {
+      state.dialogueIdx = 0;
+      state.screen = 'story';
+      state.toast = '点击右下角「继续对话」体验开场引导剧情';
+    } else if (b.id === 'story_next') {
+      if (state.dialogueIdx < EP01_INTRO_DIALOGUES.length - 1) {
+        state.dialogueIdx += 1;
+      } else {
+        state.screen = 'explore';
+        state.toast = '跟着小脚印逛逛小镇，顺手完成 3 位委托人任务！';
+      }
     } else if (b.id === 'toggle_guide') {
       state.showGuide = !state.showGuide;
     } else if (b.id === 'found_duck') {
@@ -364,6 +418,26 @@ wx.onTouchStart((res) => {
     } else if (b.id.startsWith('zoom_')) {
       state.zoom = parseFloat(b.id.replace('zoom_', ''));
       state.toast = `放大镜倍率：${state.zoom.toFixed(1)}×`;
+    } else if (b.id === 'go_contradiction') {
+      state.contraPicked = '';
+      state.contraSolved = false;
+      state.screen = 'contradiction';
+      state.toast = '仔细听证人发言，从证物袋找出反驳证据！';
+    } else if (b.id.startsWith('contra_')) {
+      const evId = b.id.replace('contra_', '');
+      const ev = EP01_CONTRADICTION.evidences.find((e) => e.id === evId);
+      if (ev) {
+        state.contraPicked = evId;
+        state.toast = ev.reply;
+        if (ev.correct) {
+          state.contraSolved = true;
+          vibrate('medium');
+        }
+      }
+    } else if (b.id === 'go_spot_diff') {
+      state.spotFound = {};
+      state.screen = 'spot_diff';
+      state.toast = '在右侧「现在现场」圈出 3 处不同！';
     } else if (b.id === 'go_sketch') {
       state.screen = 'sketch';
       state.sketchPicked = {};
@@ -414,6 +488,7 @@ wx.onTouchStart((res) => {
   }
 
   if (state.screen === 'photo') handlePhotoTap(clientX, clientY);
+  else if (state.screen === 'spot_diff') handleSpotTap(clientX, clientY);
   else if (state.screen === 'maze' && mazeMetrics) {
     const gx = Math.floor((clientX - mazeMetrics.gx) / mazeMetrics.tile);
     const gy = Math.floor((clientY - mazeMetrics.gy) / mazeMetrics.tile);
@@ -439,6 +514,6 @@ function loop(ts) {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(loop);
 }
 
-console.log('[hulu-bao] Modular vertical slice booted:', W, 'x', H, 'dpr:', dpr);
+console.log('[hulu-bao] V2.2 story+multi-puzzle slice booted:', W, 'x', H, 'dpr:', dpr);
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(loop);
 else render();

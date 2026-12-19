@@ -48,9 +48,9 @@ function renderHub(ctx, hitBoxes, W, H, padX, padY, state, t) {
   drawBrown(ctx, lx + leftW * 0.84, top + innerH * 0.56, charScale * 0.88, t);
 
   // 底部按钮
-  drawButton(ctx, hitBoxes, 'start_ep01', lx + 18, top + innerH - 54, Math.min(180, leftW - 36), 40, '开始第 1 话', COLORS.amber, COLORS.text, 15);
-  if (leftW > 320) {
-    drawButton(ctx, hitBoxes, 'quick_explore', lx + 210, top + innerH - 54, 118, 40, '去小镇逛逛', COLORS.skySoft, COLORS.text, 13);
+  drawButton(ctx, hitBoxes, 'start_ep01', lx + 18, top + innerH - 54, Math.min(156, leftW - 36), 40, '开始第 1 话', COLORS.amber, COLORS.text, 14);
+  if (leftW > 300) {
+    drawButton(ctx, hitBoxes, 'open_stories', lx + 184, top + innerH - 54, 126, 40, '10 篇剧情图', COLORS.purpleSoft, COLORS.text, 13);
   }
 
   // 右侧：秘密侦探手册进度卡片
@@ -117,7 +117,7 @@ function renderAvatar(ctx, hitBoxes, W, H, padX, padY, state, t) {
     drawButton(ctx, hitBoxes, `outfit_${opt.id}`, rx + 16 + i * (obw + 8), top + 108, obw, 34, opt.label, active ? opt.hex : '#FFFFFF', active ? '#FFFFFF' : COLORS.text, 13);
   });
 
-  drawButton(ctx, hitBoxes, 'go_explore', rx + 16, top + innerH - 52, Math.min(220, rw - 32), 40, '前往小镇街区 ›', COLORS.mint, COLORS.text, 15);
+  drawButton(ctx, hitBoxes, 'go_story', rx + 16, top + innerH - 52, Math.min(220, rw - 32), 40, '听委托开场剧情 ›', COLORS.mint, COLORS.text, 15);
 }
 
 function renderExplore(ctx, hitBoxes, W, H, padX, padY, state, t) {

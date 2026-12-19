@@ -164,7 +164,7 @@ function renderPhoto(ctx, hitBoxes, W, H, padX, padY, state) {
   });
 
   if (foundCount >= 3) {
-    drawButton(ctx, hitBoxes, 'go_sketch', rx + 12, top + innerH - 50, rw - 24, 38, '去拼画像 ›', COLORS.mint, COLORS.text, 14);
+    drawButton(ctx, hitBoxes, 'go_contradiction', rx + 12, top + innerH - 50, rw - 24, 38, '去质问证人 ›', COLORS.mint, COLORS.text, 13);
   } else {
     ctx.fillStyle = COLORS.muted;
     ctx.font = '11px sans-serif';
