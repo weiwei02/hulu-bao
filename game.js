@@ -1,8 +1,9 @@
-// 呼噜宝微信小游戏 · 主入口（模块化 Q 版高完成度垂直切片 · V2.2 剧情+多谜题版）
-// 流程：大厅 -> 定制小助手 -> 开场剧情引导(4幕) -> 小镇探索(3支线+小鸭+小脚印)
-//       -> 面包屋放大镜搜证 -> 指出矛盾 -> 案发前后找不同 -> 实时拼画像 -> 11×9 迷宫 -> 必杀技演出
+// 呼噜宝微信小游戏 · 主入口（V3.0 全角色立绘漫画交互版）
+// 流程：大厅(点角色打招呼) -> 事务所报到 -> 双角色开场剧场 -> 小镇点角色委托
+//       -> 面包屋放大镜拖动搜证 -> 面对面质问「呼噜！等等！」 -> 找不同 -> 真凶显影 -> 实景角色迷宫 -> 必杀技谢幕
 
 const { COLORS, roundRect, vibrate } = require('./src/ui/draw-utils');
+const { preloadComics } = require('./src/ui/comic-loader');
 const {
   SIDE_CLIENTS,
   PHOTO_TARGETS,
@@ -26,6 +27,8 @@ const {
 const { renderHub, renderAvatar, renderExplore, renderNotebook } = require('./src/scenes/core-scenes');
 const { renderPhoto, renderSketch, renderMaze, renderResult } = require('./src/scenes/play-scenes');
 const { renderStoryIntro, renderContradiction, renderSpotDiff, renderStoryList } = require('./src/scenes/extra-puzzles');
+
+preloadComics();
 
 const canvas = wx.createCanvas();
 const ctx = canvas.getContext('2d');
@@ -69,7 +72,9 @@ const state = {
   avatar: { hair: 'round', outfit: 'sky' },
   sideDone: {},
   showGuide: true,
-  toast: '欢迎来到呼噜宝侦探事务所！点「开始第 1 话」或「10 篇剧情图」',
+  bounceChar: '',
+  bounceTimer: 0,
+  toast: '点点呼噜宝打招呼，或点「开始破案」体验第 1 话！',
 
   dialogueIdx: 0,
   contraPicked: '',
@@ -77,8 +82,8 @@ const state = {
   spotFound: {},
   storyPage: 0,
 
-  zoom: 1.0,
-  lensPos: { rx: 0.5, ry: 0.55 },
+  zoom: 1.4,
+  lensPos: { rx: 0.45, ry: 0.55 },
   photoFound: {},
   photoMiss: 0,
   flashAlpha: 0,
@@ -294,7 +299,7 @@ function handlePhotoTap(clientX, clientY) {
   const hit = PHOTO_TARGETS.find((t) => Math.hypot(rx - t.rx, ry - t.ry) <= t.r);
   if (!hit) {
     state.photoMiss += 1;
-    state.toast = '呼噜呼噜，没拍到关键线索，换个地方试试！';
+    state.toast = '呼噜呼噜，拖着放大镜瞄准闪光点再点吧！';
   } else if (state.zoom < hit.minZoom) {
     state.photoMiss += 1;
     state.toast = `离得有点远，切到 ≥${hit.minZoom.toFixed(1)}× 放大镜再拍「${hit.label}」！`;
@@ -306,7 +311,7 @@ function handlePhotoTap(clientX, clientY) {
     state.photoFound[hit.id] = true;
     state.photoMiss = 0;
     const total = Object.keys(state.photoFound).length;
-    state.toast = total >= 3 ? '3 条线索集齐！点右侧「去质问证人」' : `${hit.msg} (${total}/3)`;
+    state.toast = total >= 3 ? '3 条线索集齐！点右侧「去对质证人」' : `${hit.msg} (${total}/3)`;
     vibrate('medium');
   }
   return true;
@@ -322,7 +327,7 @@ function handleSpotTap(clientX, clientY) {
   if (hit && !state.spotFound[hit.id]) {
     state.spotFound[hit.id] = true;
     const total = Object.keys(state.spotFound).length;
-    state.toast = total >= 3 ? '3 处不同全部找到！点「去拼画像」' : `圈对了！「${hit.label}」(${total}/3)`;
+    state.toast = total >= 3 ? '3 处不同全部找到！点「指认嫌疑人」' : `圈对了！「${hit.label}」(${total}/3)`;
     vibrate('medium');
   } else if (!hit) {
     state.toast = '这里和案发前一样哦，再仔细比对一下右侧！';
@@ -330,16 +335,44 @@ function handleSpotTap(clientX, clientY) {
   return true;
 }
 
+if (typeof wx.onTouchMove === 'function') {
+  wx.onTouchMove((res) => {
+    if (state.screen !== 'photo' || !photoViewport) return;
+    const touch = res.touches && res.touches[0];
+    if (!touch) return;
+    const { x, y, w, h } = photoViewport;
+    if (touch.clientX >= x && touch.clientX <= x + w && touch.clientY >= y && touch.clientY <= y + h) {
+      state.lensPos = {
+        rx: (touch.clientX - x) / w,
+        ry: (touch.clientY - y) / h,
+      };
+    }
+  });
+}
+
 wx.onTouchStart((res) => {
   const touch = res.touches && res.touches[0];
   if (!touch) return;
   const { clientX, clientY } = touch;
 
-  for (const b of hitBoxes) {
+  for (let i = hitBoxes.length - 1; i >= 0; i--) {
+    const b = hitBoxes[i];
     if (clientX < b.x || clientX > b.x + b.w || clientY < b.y || clientY > b.y + b.h) continue;
     vibrate('light');
 
-    if (b.id === 'toggle_mode') {
+    if (b.id === 'poke_pupu') {
+      state.bounceChar = 'pupu';
+      state.bounceTimer = 0.65;
+      state.toast = '呼噜宝：嗯~呼噜呼噜，案子有有趣的味道呢！';
+    } else if (b.id === 'poke_brown') {
+      state.bounceChar = 'brown';
+      state.bounceTimer = 0.65;
+      state.toast = '布朗：笔记本准备好啦，随时出发！';
+    } else if (b.id === 'poke_apprentice') {
+      state.bounceChar = 'apprentice';
+      state.bounceTimer = 0.65;
+      state.toast = '见习小助手：咔嚓！我也要拍到关键证据！';
+    } else if (b.id === 'toggle_mode') {
       state.mode = state.mode === 'pure' ? 'challenge' : 'pure';
       state.toast = state.mode === 'pure' ? '纯推理模式：答错2次提示 / 迷宫可续时30s' : '挑战思维模式：新增算术锁 / 金币+25%';
     } else if (b.id === 'back_hub') {
@@ -357,17 +390,17 @@ wx.onTouchStart((res) => {
       state.storyPage = Math.min(maxP, (state.storyPage || 0) + 1);
     } else if (b.id === 'start_ep01') {
       state.screen = 'avatar';
-      state.toast = '先给见习小助手挑一套造型吧！';
+      state.toast = '欢迎来到侦探事务所！给见习小助手挑个徽章吧！';
     } else if (b.id === 'go_story') {
       state.dialogueIdx = 0;
       state.screen = 'story';
-      state.toast = '点击右下角「继续对话」体验开场引导剧情';
+      state.toast = '点右下角「下一幕」看呼噜宝和搭档双人演出！';
     } else if (b.id === 'story_next') {
       if (state.dialogueIdx < EP01_INTRO_DIALOGUES.length - 1) {
         state.dialogueIdx += 1;
       } else {
         state.screen = 'explore';
-        state.toast = '跟着小脚印逛逛小镇，顺手完成 3 位委托人任务！';
+        state.toast = '直接点站在小镇里的老板、布朗、警官完成委托！';
       }
     } else if (b.id === 'toggle_guide') {
       state.showGuide = !state.showGuide;
@@ -388,7 +421,7 @@ wx.onTouchStart((res) => {
     } else if (b.id === 'open_notebook') {
       stopMazeTimer();
       state.screen = 'notebook';
-      state.toast = '用破案攒的金币兑换角色卡、BGM 与语音！';
+      state.toast = '用破案攒的金币兑换角色图鉴、BGM 与语音！';
     } else if (b.id.startsWith('buy_')) {
       const iid = b.id.replace('buy_', '');
       const item = NOTEBOOK_SHOP.find((it) => it.id === iid);
@@ -413,8 +446,8 @@ wx.onTouchStart((res) => {
       state.screen = 'photo';
       state.photoFound = {};
       state.photoMiss = 0;
-      state.zoom = 1.0;
-      state.toast = '先在右侧选 ≥1.4× 放大镜，再点面包屋里的 3 条线索';
+      state.zoom = 1.4;
+      state.toast = '拖动放大镜瞄准闪光点，轻点拍照收集 3 条线索！';
     } else if (b.id.startsWith('zoom_')) {
       state.zoom = parseFloat(b.id.replace('zoom_', ''));
       state.toast = `放大镜倍率：${state.zoom.toFixed(1)}×`;
@@ -422,7 +455,7 @@ wx.onTouchStart((res) => {
       state.contraPicked = '';
       state.contraSolved = false;
       state.screen = 'contradiction';
-      state.toast = '仔细听证人发言，从证物袋找出反驳证据！';
+      state.toast = '点底部证物，当面反驳老板的漏洞！';
     } else if (b.id.startsWith('contra_')) {
       const evId = b.id.replace('contra_', '');
       const ev = EP01_CONTRADICTION.evidences.find((e) => e.id === evId);
@@ -443,7 +476,7 @@ wx.onTouchStart((res) => {
       state.sketchPicked = {};
       state.lockPicked = -1;
       state.sketchWrongs = 0;
-      state.toast = '对照证物，选出嫌犯特征（左侧实时绘制画像）！';
+      state.toast = '对照证物选特征，让左侧真凶立绘完全显影！';
     } else if (b.id.startsWith('sketch_')) {
       const parts = b.id.split('_');
       const slotId = parts[1];
@@ -453,7 +486,7 @@ wx.onTouchStart((res) => {
       if (opt) {
         state.sketchPicked[slotId] = optId;
         if (opt.correct) {
-          state.toast = `好眼力！「${opt.label}」画上去啦！`;
+          state.toast = `好眼力！「${opt.label}」真凶越来越清晰了！`;
         } else {
           state.sketchWrongs += 1;
           const threshold = state.mode === 'pure' ? 2 : 3;
@@ -474,7 +507,7 @@ wx.onTouchStart((res) => {
       });
       const lockOk = state.mode !== 'challenge' || state.lockPicked === CHALLENGE_LOCK.answerIdx;
       if (allOk && lockOk) startMazeRun();
-      else state.toast = '还有选项没选对呢，再对照左侧画像试试！';
+      else state.toast = '还有选项没选对呢，再对照证物试试！';
     } else if (b.id === 'move_up') moveMaze(0, -1);
     else if (b.id === 'move_down') moveMaze(0, 1);
     else if (b.id === 'move_left') moveMaze(-1, 0);
@@ -503,6 +536,10 @@ function loop(ts) {
   const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
   lastTs = ts;
   animTime += dt;
+  if (state.bounceTimer > 0) {
+    state.bounceTimer = Math.max(0, state.bounceTimer - dt);
+    if (state.bounceTimer === 0) state.bounceChar = '';
+  }
   if (state.flashAlpha > 0) state.flashAlpha = Math.max(0, state.flashAlpha - dt * 4.5);
   if (state.popups.length > 0) {
     state.popups = state.popups.filter((p) => {
@@ -514,6 +551,6 @@ function loop(ts) {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(loop);
 }
 
-console.log('[hulu-bao] V2.2 story+multi-puzzle slice booted:', W, 'x', H, 'dpr:', dpr);
+console.log('[hulu-bao] V3.0 full-character comic slice booted:', W, 'x', H, 'dpr:', dpr);
 if (typeof requestAnimationFrame === 'function') requestAnimationFrame(loop);
 else render();
