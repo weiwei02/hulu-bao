@@ -20,21 +20,10 @@ import {
   CHARACTER_SPRITE_PATHS,
   STAGE_PLACEMENTS,
 } from './core/ComicAssets';
-import { EPISODES, EpisodeDef, EpisodeSuspect } from './core/EpisodeData';
+import { EPISODES, EpisodeSuspect } from './core/EpisodeData';
+import { GameEngine, ScreenId } from './core/GameEngine';
 
 const { ccclass } = _decorator;
-
-type ScreenId =
-  | 'hub'
-  | 'episodes'
-  | 'office'
-  | 'story'
-  | 'town_explore'
-  | 'bakery_photo'
-  | 'suspect_lineup'
-  | 'contradiction'
-  | 'maze'
-  | 'result';
 
 const DESIGN_W = 1280;
 const DESIGN_H = 720;
@@ -58,37 +47,8 @@ export class HuluBaoApp extends Component {
 
   private frames: Partial<Record<string, SpriteFrame>> = {};
   private actors: AnimatedActor[] = [];
-
-  private screen: ScreenId = 'hub';
-  private epIndex = 0; // 0..5 -> EP01..EP06
-  private completedEps: Record<number, boolean> = {};
-  private coins = 0;
-
-  private dialogueIdx = 0;
-  private sideDone: Record<string, boolean> = {};
-  private cluesFound: Record<string, boolean> = {};
-  private hintClueId: string | null = null;
-  private hintsUsed = 0;
-  private missCount = 0;
-  private wrongGuesses = 0;
-
-  private suspectPicked: string | null = null;
-  private contraRound = 0;
-  private contraSolved = false;
-
-  // 当前剧集专属 11×9 迷宫状态
-  private playerPos = { x: 1, y: 1 };
-  private gateOpen = false;
-  private mazeTaken: Record<string, boolean> = {};
-  private mazeScore = 0;
-  private mazeSteps = 0;
-
-  private toastText = '加载漫画场景与角色立绘中...';
+  private engine = new GameEngine();
   private elapsed = 0;
-
-  private get ep(): EpisodeDef {
-    return EPISODES[this.epIndex] ?? EPISODES[0];
-  }
 
   onLoad() {
     this.buildBaseLayers();
@@ -136,11 +96,11 @@ export class HuluBaoApp extends Component {
     this.uiLayer.setParent(this.node);
     this.uiLayer.addComponent(UITransform).setContentSize(DESIGN_W, DESIGN_H);
 
-    // 底部提示栏右移避开左下角 Cocos 帧率面板（宽度 940，居中在 x=+130）
+    // 底部提示栏右移避开左下角 Cocos 帧率面板（x ∈ [-340, +600]）
     const bar = this.createRoundedBox('ToastBar', 940, 42, new Color(255, 253, 247, 242), new Color(61, 43, 31, 255), 3);
     bar.setParent(this.node);
     bar.setPosition(130, -DESIGN_H / 2 + 32, 0);
-    this.toastLabel = this.createLabel(bar, this.toastText, 17, new Color(61, 43, 31, 255), 900);
+    this.toastLabel = this.createLabel(bar, '加载漫画场景与角色立绘中...', 17, new Color(61, 43, 31, 255), 900);
   }
 
   private preloadAllAssets() {
@@ -162,63 +122,39 @@ export class HuluBaoApp extends Component {
     }
   }
 
-  private setToast(text: string) {
-    this.toastText = text;
-    if (this.toastLabel) this.toastLabel.string = text;
-  }
-
-  private defaultToastFor(screen: ScreenId): string {
-    const ep = this.ep;
-    switch (screen) {
-      case 'hub':
-        return '点击角色打招呼，或点「选集（1–6 话）」自由游玩全部 6 话案件！';
-      case 'episodes':
-        return `第一季共 6 话，已破案 ${Object.keys(this.completedEps).length}/6，点击任意一话即可开始！`;
-      case 'office':
-        return `${ep.title}：${ep.hook}`;
-      case 'story':
-        return `开场剧场 ${this.dialogueIdx + 1}/${ep.introBeats.length}：点击对话框或「下一幕」继续`;
-      case 'town_explore':
-        return `小镇走访 (${Object.keys(this.sideDone).length}/3)：逐个点击 3 位证人收集关键证言！`;
-      case 'bakery_photo':
-        return `开放搜证 (${Object.keys(this.cluesFound).length}/3)：自行观察画面，直接点击 3 处可疑物证！`;
-      case 'suspect_lineup':
-        return '根据证言与 3 件物证，先指认出真正的嫌疑人，再当面对质！';
-      case 'contradiction':
-        return `当面对质 ${ep.culpritName}（第 ${this.contraRound + 1}/2 轮）：选出直接戳穿谎言的物证！`;
-      case 'maze':
-        return this.gateOpen
-          ? `蓝漆铁门已开启！快追上「${ep.culpritName}」！`
-          : `11×9 迷宫追捕：先踩黄色「${ep.maze.switchLabel}」开铁门，再抓住${ep.culpritName}！`;
-      case 'result':
-        return `破案成功！获得 ${ep.fragment}`;
-    }
+  private syncToastAndCoins() {
+    if (this.toastLabel) this.toastLabel.string = this.engine.toastText;
+    if (this.coinLabel) this.coinLabel.string = `金币 ${this.engine.coins}`;
   }
 
   private showScreen(next: ScreenId, customToast?: string) {
-    this.screen = next;
+    this.engine.goTo(next, customToast);
+    this.renderCurrentScreen();
+  }
+
+  private renderCurrentScreen() {
     this.actors = [];
     this.stageLayer?.removeAllChildren();
     this.uiLayer?.removeAllChildren();
 
-    // 每次切屏强制刷新底部提示，绝不残留上一幕台词
-    this.setToast(customToast ?? this.defaultToastFor(next));
     this.drawTopHud();
+    this.syncToastAndCoins();
 
-    if (next === 'hub') this.renderHub();
-    else if (next === 'episodes') this.renderEpisodes();
-    else if (next === 'office') this.renderOffice();
-    else if (next === 'story') this.renderStory();
-    else if (next === 'town_explore') this.renderTownExplore();
-    else if (next === 'bakery_photo') this.renderBakeryPhoto();
-    else if (next === 'suspect_lineup') this.renderSuspectLineup();
-    else if (next === 'contradiction') this.renderContradiction();
-    else if (next === 'maze') this.renderMaze();
-    else if (next === 'result') this.renderResult();
+    const s = this.engine.screen;
+    if (s === 'hub') this.renderHub();
+    else if (s === 'episodes') this.renderEpisodes();
+    else if (s === 'office') this.renderOffice();
+    else if (s === 'story') this.renderStory();
+    else if (s === 'town_explore') this.renderTownExplore();
+    else if (s === 'bakery_photo') this.renderBakeryPhoto();
+    else if (s === 'suspect_lineup') this.renderSuspectLineup();
+    else if (s === 'contradiction') this.renderContradiction();
+    else if (s === 'maze') this.renderMaze();
+    else if (s === 'result') this.renderResult();
   }
 
   private onBackgroundTap(e: EventTouch) {
-    if (this.screen !== 'bakery_photo' || !this.bgNode) return;
+    if (this.engine.screen !== 'bakery_photo' || !this.bgNode) return;
     const trans = this.bgNode.getComponent(UITransform);
     if (!trans) return;
     const uiPos = e.getUILocation();
@@ -226,24 +162,12 @@ export class HuluBaoApp extends Component {
     const rx = (local.x + DESIGN_W / 2) / DESIGN_W;
     const ry = (DESIGN_H / 2 - local.y) / DESIGN_H;
 
-    const hit = this.ep.clues.find(
-      (c) => !this.cluesFound[c.id] && c.hitboxes.some((hb) => Math.hypot(rx - hb.rx, ry - hb.ry) <= hb.r)
-    );
-    if (hit) {
-      this.cluesFound[hit.id] = true;
-      if (this.hintClueId === hit.id) this.hintClueId = null;
-      this.missCount = 0;
-      const cnt = Object.keys(this.cluesFound).length;
-      this.showScreen('bakery_photo', `发现「${hit.label}」（${cnt}/3）：${hit.detail}`);
+    const res = this.engine.tapInvestigation(rx, ry);
+    if (res.status === 'found') {
+      this.renderCurrentScreen();
+    } else if (res.status === 'already_found') {
+      this.syncToastAndCoins();
     } else {
-      const already = this.ep.clues.find(
-        (c) => this.cluesFound[c.id] && c.hitboxes.some((hb) => Math.hypot(rx - hb.rx, ry - hb.ry) <= hb.r)
-      );
-      if (already) {
-        this.setToast(`「${already.label}」已经找到啦，再去寻找其他可疑处吧！`);
-        return;
-      }
-      this.missCount += 1;
       if (this.uiLayer) {
         const ring = new Node('TapRipple');
         ring.layer = Layers.Enum.UI_2D;
@@ -258,11 +182,7 @@ export class HuluBaoApp extends Component {
           if (ring.isValid) ring.destroy();
         }, 0.28);
       }
-      this.setToast(
-        this.missCount >= 4
-          ? '呼噜呼噜，这里没发现异常。实在卡住可点右上角「提示」哦！'
-          : '这里看起来很正常，再仔细观察桌面、地板和角落！'
-      );
+      this.syncToastAndCoins();
     }
   }
 
@@ -275,32 +195,31 @@ export class HuluBaoApp extends Component {
   private drawTopHud() {
     if (!this.uiLayer) return;
     const topY = DESIGN_H / 2 - 40;
-    const ep = this.ep;
-    const foundCnt = Object.keys(this.cluesFound).length;
+    const ep = this.engine.ep;
     const titleMap: Record<ScreenId, string> = {
       hub: '《呼噜宝侦探》第 1 季 · 全 6 话推理',
       episodes: '选集 · 自由游玩第 1–6 话',
       office: `1/7 · ${ep.shortTitle} · 接案`,
-      story: `2/7 · 开场剧场 (${this.dialogueIdx + 1}/${ep.introBeats.length})`,
-      town_explore: `3/7 · 证言走访 (${Object.keys(this.sideDone).length}/3)`,
-      bakery_photo: `4/7 · 开放搜证 (${foundCnt}/3)`,
-      suspect_lineup: '5/7 · 指认真正的嫌疑人',
-      contradiction: `6/7 · 当面对质${ep.culpritName} (${this.contraRound + 1}/2)`,
-      maze: `7/7 · 11×9 迷宫追捕 (分 ${this.mazeScore})`,
+      story: `2/7 · 开场剧场 (${this.engine.dialogueIdx + 1}/${ep.introBeats.length})`,
+      town_explore: `3/7 · 证言走访 (${this.engine.testimonyCount}/3)`,
+      bakery_photo: `4/7 · 开放搜证 (${this.engine.foundCount}/3)`,
+      suspect_lineup: '5/7 · 指认真正的当事人',
+      contradiction: `6/7 · 当面对质${ep.culpritName} (${this.engine.contraRound + 1}/2)`,
+      maze: `7/7 · 11×9 迷宫追捕 (分 ${this.engine.mazeScore})`,
       result: `破案结算 · ${ep.shortTitle}`,
     };
 
     const badge = this.createRoundedBox('TitleBadge', 500, 44, new Color(255, 253, 247, 242), new Color(61, 43, 31, 255), 3);
     badge.setParent(this.uiLayer);
     badge.setPosition(-DESIGN_W / 2 + 276, topY, 0);
-    this.createLabel(badge, titleMap[this.screen], 19, new Color(61, 43, 31, 255), 470);
+    this.createLabel(badge, titleMap[this.engine.screen], 19, new Color(61, 43, 31, 255), 470);
 
     const coinBox = this.createRoundedBox('CoinBox', 148, 44, new Color(255, 243, 209, 244), new Color(61, 43, 31, 255), 3);
     coinBox.setParent(this.uiLayer);
     coinBox.setPosition(DESIGN_W / 2 - 102, topY, 0);
-    this.coinLabel = this.createLabel(coinBox, `金币 ${this.coins}`, 19, new Color(180, 105, 14, 255), 130);
+    this.coinLabel = this.createLabel(coinBox, `金币 ${this.engine.coins}`, 19, new Color(180, 105, 14, 255), 130);
 
-    if (this.screen !== 'hub') {
+    if (this.engine.screen !== 'hub') {
       this.createButton('‹ 返回大厅', -DESIGN_W / 2 + 96, topY - 52, 132, 36, new Color(255, 255, 255, 246), () => {
         this.showScreen('hub');
       });
@@ -340,7 +259,6 @@ export class HuluBaoApp extends Component {
     node.addComponent(UITransform).setContentSize(orig.width, orig.height);
     const sp = node.addComponent(Sprite);
     sp.spriteFrame = sf;
-    // 不透明压暗 tint，绝不透穿背景书架
     sp.color = opts.dim ? new Color(195, 190, 185, 255) : new Color(255, 255, 255, 255);
 
     node.setPosition(cx, centerY, 0);
@@ -368,10 +286,10 @@ export class HuluBaoApp extends Component {
   private renderHub() {
     this.setBackground('town');
     const greetings: Record<CharacterSpriteKey, string> = {
-      char_pupu: '呼噜宝：嗯~呼噜呼噜，全部 6 话案件都准备好啦！',
-      char_brown: '小熊布朗：笔记本准备好啦，每条证据都必须讲得通逻辑！',
+      char_pupu: '呼噜宝：嗯~呼噜呼噜，全部 6 话推理案件都经过严格核对啦！',
+      char_brown: '小熊布朗：笔记本准备好啦，每条线索都和画面严丝合缝！',
       char_apprentice: '见习小助手：咔嚓！我也要自己观察找出破绽！',
-      char_thief: '怪盗 U：嘻嘻，先把证据找全再指控我吧！',
+      char_thief: '怪盗 U：嘻嘻，先把物证看仔细再指控我吧！',
       char_baker: '面包屋老板：请一定要帮我找回紫薯派！',
       char_police: '汪汪警官：保持警戒！',
     };
@@ -379,31 +297,34 @@ export class HuluBaoApp extends Component {
       this.spawnActor(p.key, p.rx, p.footRy, p.heightRatio, {
         flipX: p.flipX,
         phase: idx * 0.9,
-        onTap: () => this.setToast(greetings[p.key]),
+        onTap: () => {
+          this.engine.toastText = greetings[p.key];
+          this.syncToastAndCoins();
+        },
       });
     });
 
     this.createButton('开始第 1 话 ›', -140, -DESIGN_H / 2 + 100, 200, 52, new Color(245, 176, 65, 255), () => {
-      this.startEpisode(0);
+      this.engine.startEpisode(0);
+      this.renderCurrentScreen();
     });
     this.createButton('选集（1–6 话）', 90, -DESIGN_H / 2 + 100, 210, 52, new Color(93, 173, 226, 255), () => {
       this.showScreen('episodes');
     });
     this.createButton('直玩 11×9 迷宫', 330, -DESIGN_H / 2 + 100, 210, 52, new Color(88, 214, 141, 255), () => {
-      this.resetMaze();
+      this.engine.resetMaze();
       this.showScreen('maze');
     });
   }
 
   private renderEpisodes() {
     this.setBackground('office');
-    // 3×2 清晰选集卡片矩阵（全 6 话均可直接进入游玩）
     EPISODES.forEach((ep, idx) => {
       const col = idx % 3;
       const row = Math.floor(idx / 3);
-      const x = (col - 1) * 340 + 40;
+      const x = (col - 1) * 340 + 60;
       const y = row === 0 ? 78 : -96;
-      const done = !!this.completedEps[ep.id];
+      const done = !!this.engine.completedEps[ep.id];
       const bg = done ? new Color(213, 245, 227, 248) : new Color(255, 253, 247, 246);
       const card = this.createRoundedBox(`EpCard_${ep.id}`, 308, 148, bg, new Color(61, 43, 31, 255), 3);
       card.setParent(this.uiLayer!);
@@ -414,75 +335,45 @@ export class HuluBaoApp extends Component {
       hLbl.node.setPosition(0, -6, 0);
       const fLbl = this.createLabel(card, ep.fragment, 13, new Color(180, 105, 14, 255), 278);
       fLbl.node.setPosition(0, -48, 0);
-      card.on(Node.EventType.TOUCH_END, () => this.startEpisode(idx));
+      card.on(Node.EventType.TOUCH_END, () => {
+        this.engine.startEpisode(idx);
+        this.renderCurrentScreen();
+      });
     });
   }
 
-  private startEpisode(idx: number) {
-    this.epIndex = Math.max(0, Math.min(EPISODES.length - 1, idx));
-    this.resetEpisodeState();
-    this.showScreen('office');
-  }
-
-  private resetEpisodeState() {
-    this.dialogueIdx = 0;
-    this.sideDone = {};
-    this.cluesFound = {};
-    this.hintClueId = null;
-    this.hintsUsed = 0;
-    this.missCount = 0;
-    this.wrongGuesses = 0;
-    this.suspectPicked = null;
-    this.contraRound = 0;
-    this.contraSolved = false;
-    this.resetMaze();
-  }
-
-  private resetMaze() {
-    const m = this.ep.maze;
-    this.playerPos = { x: m.start.x, y: m.start.y };
-    this.gateOpen = false;
-    this.mazeTaken = {};
-    this.mazeScore = 0;
-    this.mazeSteps = 0;
-  }
-
   private renderOffice() {
-    this.setBackground(this.ep.mainScene);
+    this.setBackground(this.engine.ep.mainScene);
     STAGE_PLACEMENTS.office.forEach((p, idx) => {
       this.spawnActor(p.key, p.rx, p.footRy, p.heightRatio, {
         flipX: p.flipX,
         phase: idx * 1.1,
-        onTap: () => this.setToast(`${p.label}：准备出发调查「${this.ep.shortTitle}」！`),
+        onTap: () => {
+          this.engine.toastText = `${p.label}：准备出发调查「${this.engine.ep.shortTitle}」！`;
+          this.syncToastAndCoins();
+        },
       });
     });
     this.createButton('进入开场剧场 ›', 110, -DESIGN_H / 2 + 100, 240, 52, new Color(88, 214, 141, 255), () => {
-      this.dialogueIdx = 0;
+      this.engine.dialogueIdx = 0;
       this.showScreen('story');
     });
   }
 
-  private advanceStory() {
-    if (this.dialogueIdx < this.ep.introBeats.length - 1) {
-      this.dialogueIdx += 1;
-      this.showScreen('story');
-    } else {
-      this.showScreen('town_explore');
-    }
-  }
-
   private renderStory() {
-    const beat = this.ep.introBeats[this.dialogueIdx] ?? this.ep.introBeats[0];
+    const beat = this.engine.ep.introBeats[this.engine.dialogueIdx] ?? this.engine.ep.introBeats[0];
     this.setBackground(beat.scene);
 
     this.spawnActor(beat.speakerKey, 0.25, 0.78, 0.52, { phase: 0, dim: false });
     this.spawnActor(beat.partnerKey, 0.76, 0.78, 0.48, { flipX: true, phase: 1.5, dim: true });
 
-    // 对话框左右严格分栏：文字区 [-302, +358]，按钮 [+400, +576]，安全间距 42px
     const box = this.createRoundedBox('DlgBox', 940, 106, new Color(255, 253, 247, 246), new Color(61, 43, 31, 255), 3.5);
     box.setParent(this.uiLayer!);
     box.setPosition(130, -DESIGN_H / 2 + 124, 0);
-    box.on(Node.EventType.TOUCH_END, () => this.advanceStory());
+    box.on(Node.EventType.TOUCH_END, () => {
+      this.engine.advanceStory();
+      this.renderCurrentScreen();
+    });
 
     const speakerLbl = this.createLabel(box, beat.speaker, 20, new Color(185, 119, 14, 255), 660, Label.HorizontalAlign.LEFT);
     speakerLbl.node.setPosition(-102, 26, 0);
@@ -490,7 +381,7 @@ export class HuluBaoApp extends Component {
     const textLbl = this.createLabel(box, beat.text, 21, new Color(61, 43, 31, 255), 660, Label.HorizontalAlign.LEFT);
     textLbl.node.setPosition(-102, -16, 0);
 
-    const isLast = this.dialogueIdx >= this.ep.introBeats.length - 1;
+    const isLast = this.engine.dialogueIdx >= this.engine.ep.introBeats.length - 1;
     this.createButton(
       isLast ? '去收集证言 ›' : '下一幕 ›',
       488,
@@ -498,57 +389,49 @@ export class HuluBaoApp extends Component {
       176,
       50,
       new Color(88, 214, 141, 255),
-      () => this.advanceStory()
+      () => {
+        this.engine.advanceStory();
+        this.renderCurrentScreen();
+      }
     );
   }
 
   private renderTownExplore() {
     this.setBackground('town');
     STAGE_PLACEMENTS.town_explore.forEach((p, idx) => {
-      const t = this.ep.testimonies.find((item) => item.npcKey === p.key);
       this.spawnActor(p.key, p.rx, p.footRy, p.heightRatio, {
         flipX: p.flipX,
         phase: idx * 0.9,
         onTap: () => {
-          if (t) {
-            if (!this.sideDone[t.id]) {
-              this.sideDone[t.id] = true;
-              this.coins += t.coins;
-              if (this.coinLabel) this.coinLabel.string = `金币 ${this.coins}`;
-            }
-            this.showScreen('town_explore', `${t.statement}（+${t.coins} 金币）`);
-          } else {
-            this.setToast(`${p.label}：先听完 3 位证人，再去现场找 3 件物证！`);
-          }
+          this.engine.talkToNpc(p.key, p.label);
+          this.renderCurrentScreen();
         },
       });
     });
 
     this.createButton('进入现场搜证 ›', 450, -DESIGN_H / 2 + 100, 240, 52, new Color(88, 214, 141, 255), () => {
-      this.cluesFound = {};
-      this.hintClueId = null;
-      this.missCount = 0;
-      this.showScreen('bakery_photo');
+      this.engine.enterInvestigation();
+      this.renderCurrentScreen();
     });
   }
 
   private renderBakeryPhoto() {
-    this.setBackground(this.ep.investigateScene);
+    const ep = this.engine.ep;
+    this.setBackground(ep.investigateScene);
     this.spawnActor('char_pupu', 0.9, 0.88, 0.34, { phase: 0, flipX: true });
 
-    const remaining = this.ep.clues.filter((c) => !this.cluesFound[c.id]);
+    const remaining = ep.clues.filter((c) => !this.engine.cluesFound[c.id]);
     if (remaining.length > 0) {
       this.createButton('提示', DESIGN_W / 2 - 236, DESIGN_H / 2 - 40, 92, 40, new Color(255, 255, 255, 240), () => {
-        this.hintsUsed += 1;
-        this.hintClueId = remaining[0].id;
-        this.showScreen('bakery_photo', '呼噜宝：看看我标的圆圈附近有什么不对劲？');
+        this.engine.requestHint();
+        this.renderCurrentScreen();
       });
     }
 
-    for (const c of this.ep.clues) {
+    for (const c of ep.clues) {
       const x = (c.rx - 0.5) * DESIGN_W;
       const y = (0.5 - c.ry) * DESIGN_H;
-      if (this.cluesFound[c.id]) {
+      if (this.engine.cluesFound[c.id]) {
         const ring = new Node(`Found_${c.id}`);
         ring.layer = Layers.Enum.UI_2D;
         ring.setParent(this.uiLayer!);
@@ -562,11 +445,11 @@ export class HuluBaoApp extends Component {
         g.circle(0, 0, 36);
         g.stroke();
 
-        const tag = this.createRoundedBox(`Tag_${c.id}`, 160, 32, new Color(30, 132, 73, 245), new Color(255, 255, 255, 255), 2);
+        const tag = this.createRoundedBox(`Tag_${c.id}`, 176, 32, new Color(30, 132, 73, 245), new Color(255, 255, 255, 255), 2);
         tag.setParent(this.uiLayer!);
         tag.setPosition(x, y - 50, 0);
-        this.createLabel(tag, `✓ ${c.label}`, 15, new Color(255, 255, 255, 255), 148);
-      } else if (this.hintClueId === c.id) {
+        this.createLabel(tag, `✓ ${c.label}`, 14, new Color(255, 255, 255, 255), 164);
+      } else if (this.engine.hintClueId === c.id) {
         const hint = new Node(`Hint_${c.id}`);
         hint.layer = Layers.Enum.UI_2D;
         hint.setParent(this.uiLayer!);
@@ -579,162 +462,104 @@ export class HuluBaoApp extends Component {
       }
     }
 
-    if (Object.keys(this.cluesFound).length >= this.ep.clues.length) {
+    if (this.engine.foundCount >= ep.clues.length) {
       this.createButton('集齐物证！去指认嫌疑人 ›', 110, -DESIGN_H / 2 + 100, 300, 52, new Color(245, 176, 65, 255), () => {
-        this.suspectPicked = null;
+        this.engine.suspectPicked = null;
         this.showScreen('suspect_lineup');
       });
     }
   }
 
   /**
-   * 严谨顺序修复：第 5 步先「指认真正的嫌疑人」，第 6 步再当面对质这个真凶！
+   * 4 位嫌疑人卡片与按钮整体右移至 rx = [0.34, 0.52, 0.70, 0.88]，
+   * 最左按钮左边界 x = -294，彻底避开左下角 FPS 面板（x ≤ -340）！
    */
   private renderSuspectLineup() {
     this.setBackground('office');
-    const clueNames = this.ep.clues.map((c) => c.label).join(' + ');
-    const title = this.createRoundedBox('LineupTitle', 680, 54, new Color(255, 253, 247, 244), new Color(61, 43, 31, 255), 3);
+    const clueNames = this.engine.ep.clues.map((c) => c.label).join(' + ');
+    const title = this.createRoundedBox('LineupTitle', 740, 52, new Color(255, 253, 247, 244), new Color(61, 43, 31, 255), 3);
     title.setParent(this.uiLayer!);
-    title.setPosition(0, 195, 0);
-    this.createLabel(title, `结合证言与「${clueNames}」，谁是真凶？`, 19, new Color(61, 43, 31, 255), 646);
+    title.setPosition(90, 195, 0);
+    this.createLabel(title, `结合证言与「${clueNames}」，谁是真凶？`, 18, new Color(61, 43, 31, 255), 710);
 
-    this.ep.suspects.forEach((s, idx) => {
-      const rx = 0.2 + idx * 0.2;
-      const picked = this.suspectPicked === s.key;
-      this.spawnActor(s.key, rx, 0.72, 0.42, {
+    const rxList = [0.34, 0.52, 0.70, 0.88];
+    this.engine.ep.suspects.forEach((s: EpisodeSuspect, idx: number) => {
+      const rx = rxList[idx] ?? 0.34 + idx * 0.18;
+      const picked = this.engine.suspectPicked === s.key;
+      this.spawnActor(s.key, rx, 0.71, 0.41, {
         phase: idx * 0.8,
-        onTap: () => this.onPickSuspect(s),
+        onTap: () => {
+          this.engine.pickSuspect(s);
+          this.renderCurrentScreen();
+        },
       });
       this.createButton(
         s.name,
         (rx - 0.5) * DESIGN_W,
-        -DESIGN_H / 2 + 122,
-        186,
+        -DESIGN_H / 2 + 114,
+        178,
         44,
         picked ? (s.isCulprit ? new Color(88, 214, 141, 255) : new Color(245, 183, 177, 255)) : new Color(255, 255, 255, 246),
-        () => this.onPickSuspect(s)
+        () => {
+          this.engine.pickSuspect(s);
+          this.renderCurrentScreen();
+        }
       );
     });
   }
 
-  private onPickSuspect(s: EpisodeSuspect) {
-    this.suspectPicked = s.key;
-    if (s.isCulprit) {
-      this.coins += 50;
-      this.contraRound = 0;
-      this.contraSolved = false;
-      this.showScreen('contradiction', `锁定嫌疑人「${s.name}」！现在用证物逐条戳穿他的谎言！`);
-    } else {
-      this.wrongGuesses += 1;
-      this.showScreen('suspect_lineup', `${s.name}：${s.exoneration}`);
-    }
-  }
-
   private renderContradiction() {
-    this.setBackground(this.ep.investigateScene);
-    const round = this.ep.contraRounds[this.contraRound] ?? this.ep.contraRounds[0];
+    const ep = this.engine.ep;
+    this.setBackground(ep.investigateScene);
+    const round = ep.contraRounds[this.engine.contraRound] ?? ep.contraRounds[0];
     this.spawnActor('char_pupu', 0.2, 0.78, 0.5, { phase: 0 });
-    this.spawnActor(this.ep.culpritKey, 0.8, 0.78, 0.46, { flipX: true, phase: 1.4 });
+    this.spawnActor(ep.culpritKey, 0.8, 0.78, 0.46, { flipX: true, phase: 1.4 });
 
-    const stmt = this.createRoundedBox('Statement', 580, 92, new Color(255, 253, 247, 246), new Color(61, 43, 31, 255), 3);
+    const stmt = this.createRoundedBox('Statement', 640, 92, new Color(255, 253, 247, 246), new Color(61, 43, 31, 255), 3);
     stmt.setParent(this.uiLayer!);
-    stmt.setPosition(0, 178, 0);
-    this.createLabel(stmt, `${this.ep.culpritName}：${round.statement}`, 20, new Color(61, 43, 31, 255), 540);
+    stmt.setPosition(30, 178, 0);
+    this.createLabel(stmt, `${ep.culpritName}：${round.statement}`, 19, new Color(61, 43, 31, 255), 600);
 
-    if (this.contraSolved) {
+    if (this.engine.contraSolved) {
       const burst = this.createRoundedBox('Burst', 280, 64, new Color(255, 82, 82, 255), new Color(61, 43, 31, 255), 4);
       burst.setParent(this.uiLayer!);
-      burst.setPosition(0, 52, 0);
+      burst.setPosition(30, 52, 0);
       this.createLabel(burst, '呼噜！等等！', 30, new Color(255, 255, 255, 255), 250);
 
-      const isLast = this.contraRound >= this.ep.contraRounds.length - 1;
+      const isLast = this.engine.contraRound >= ep.contraRounds.length - 1;
       this.createButton(
         isLast ? '追捕真凶！进入迷宫 ›' : '继续第 2 轮质问 ›',
-        110,
+        130,
         -DESIGN_H / 2 + 178,
         280,
         50,
         new Color(245, 176, 65, 255),
         () => {
-          this.contraSolved = false;
-          if (!isLast) {
-            this.contraRound += 1;
-            this.showScreen('contradiction');
-          } else {
-            this.resetMaze();
-            this.showScreen('maze', `戳穿全部谎言！快进 11×9 迷宫追捕${this.ep.culpritName}！`);
-          }
+          this.engine.nextContradictionOrMaze();
+          this.renderCurrentScreen();
         }
       );
     }
 
+    // 3 个证物按钮右移，最左边界 x = -255，彻底避开左下角 FPS 面板（x ≤ -340）
     round.evidences.forEach((ev, idx) => {
-      const x = -130 + idx * 258;
-      const bg = this.contraSolved && ev.ok ? new Color(88, 214, 141, 255) : new Color(255, 255, 255, 246);
-      this.createButton(`证物：${ev.label}`, x, -DESIGN_H / 2 + 104, 238, 48, bg, () => {
-        if (ev.ok && !this.contraSolved) {
-          this.contraSolved = true;
-          this.showScreen('contradiction', ev.msg);
-        } else if (!ev.ok) {
-          this.wrongGuesses += 1;
-          this.setToast(ev.msg);
-        }
+      const x = -130 + idx * 266;
+      const bg = this.engine.contraSolved && ev.ok ? new Color(88, 214, 141, 255) : new Color(255, 255, 255, 246);
+      this.createButton(`证物：${ev.label}`, x, -DESIGN_H / 2 + 104, 248, 48, bg, () => {
+        const ok = this.engine.submitEvidence(ev.clueId);
+        if (ok) this.renderCurrentScreen();
+        else this.syncToastAndCoins();
       });
     });
   }
 
-  private moveMaze(dx: number, dy: number) {
-    const m = this.ep.maze;
-    const nx = this.playerPos.x + dx;
-    const ny = this.playerPos.y + dy;
-    if (nx < 0 || ny < 0 || nx >= m.width || ny >= m.height) return;
-    if (m.grid[ny][nx] === '#') {
-      this.setToast('哎呀，撞到砖墙啦！');
-      return;
-    }
-    if (nx === m.gatePos.x && ny === m.gatePos.y && !this.gateOpen) {
-      this.setToast(`蓝漆铁门还锁着！先去踩黄色「${m.switchLabel}」打开它！`);
-      return;
-    }
-
-    this.playerPos = { x: nx, y: ny };
-    this.mazeSteps += 1;
-
-    if (nx === m.switchPos.x && ny === m.switchPos.y && !this.gateOpen) {
-      this.gateOpen = true;
-      this.mazeScore += 500;
-      this.showScreen('maze', `轰隆隆！「${m.switchLabel}」已打开蓝漆铁门！快去抓${this.ep.culpritName}！`);
-      return;
-    }
-
-    const cell = m.grid[ny][nx];
-    const key = `${nx},${ny}`;
-    if ((cell === 'P' || cell === 'M') && !this.mazeTaken[key]) {
-      this.mazeTaken[key] = true;
-      const pts = cell === 'M' ? 600 : 300;
-      this.mazeScore += pts;
-      this.coins += cell === 'M' ? 30 : 15;
-      this.showScreen('maze', cell === 'M' ? `找到呼噜印记！+${pts} 分` : `捡到紫薯派！+${pts} 分`);
-      return;
-    }
-
-    if (nx === m.goal.x && ny === m.goal.y) {
-      this.coins += 100;
-      this.completedEps[this.ep.id] = true;
-      this.showScreen('result', `成功在出口截住${this.ep.culpritName}！`);
-      return;
-    }
-
-    this.showScreen('maze');
-  }
-
   private renderMaze() {
-    const m = this.ep.maze;
+    const m = this.engine.ep.maze;
     this.setBackground('maze');
     const tile = 54;
     const gridW = tile * m.width;
     const gridH = tile * m.height;
-    const startX = -gridW / 2 - 90;
+    const startX = -gridW / 2 - 40;
     const startY = gridH / 2 - 14;
 
     const gNode = new Node('MazeBoard');
@@ -760,16 +585,16 @@ export class HuluBaoApp extends Component {
         const cx = tx + tile / 2;
         const cy = ty + tile / 2;
         if (ch === 'B') {
-          g.fillColor = this.gateOpen ? new Color(88, 214, 141, 255) : new Color(245, 176, 65, 255);
+          g.fillColor = this.engine.gateOpen ? new Color(88, 214, 141, 255) : new Color(245, 176, 65, 255);
           g.roundRect(tx + 5, ty + 5, tile - 10, tile - 10, 8);
           g.fill();
           this.createWorldLabel(cx, cy, m.switchLabel, 13, new Color(61, 43, 31, 255));
-        } else if (ch === 'D' && !this.gateOpen) {
+        } else if (ch === 'D' && !this.engine.gateOpen) {
           g.fillColor = new Color(52, 73, 94, 255);
           g.roundRect(tx + 4, ty + 4, tile - 8, tile - 8, 6);
           g.fill();
           this.createWorldLabel(cx, cy, '铁门', 14, new Color(255, 255, 255, 255));
-        } else if ((ch === 'P' || ch === 'M') && !this.mazeTaken[`${x},${y}`]) {
+        } else if ((ch === 'P' || ch === 'M') && !this.engine.mazeTaken[`${x},${y}`]) {
           g.fillColor = ch === 'M' ? new Color(255, 213, 79, 255) : new Color(186, 104, 200, 255);
           g.circle(cx, cy, 16);
           g.fill();
@@ -778,17 +603,22 @@ export class HuluBaoApp extends Component {
       }
     }
 
-    this.spawnMazeSprite(this.ep.culpritKey, startX + (m.goal.x + 0.5) * tile, startY - (m.goal.y + 0.5) * tile, tile * 0.96);
-    this.spawnMazeSprite('char_pupu', startX + (this.playerPos.x + 0.5) * tile, startY - (this.playerPos.y + 0.5) * tile, tile * 1.0);
+    this.spawnMazeSprite(this.engine.ep.culpritKey, startX + (m.goal.x + 0.5) * tile, startY - (m.goal.y + 0.5) * tile, tile * 0.96);
+    this.spawnMazeSprite('char_pupu', startX + (this.engine.playerPos.x + 0.5) * tile, startY - (this.engine.playerPos.y + 0.5) * tile, tile * 1.0);
 
-    const dcx = 405;
+    const dcx = 435;
     const dcy = 20;
-    this.createButton('↑', dcx, dcy + 76, 68, 62, new Color(214, 234, 248, 245), () => this.moveMaze(0, -1));
-    this.createButton('←', dcx - 76, dcy, 68, 62, new Color(214, 234, 248, 245), () => this.moveMaze(-1, 0));
-    this.createButton('↓', dcx, dcy - 76, 68, 62, new Color(214, 234, 248, 245), () => this.moveMaze(0, 1));
-    this.createButton('→', dcx + 76, dcy, 68, 62, new Color(214, 234, 248, 245), () => this.moveMaze(1, 0));
+    const step = (dx: number, dy: number) => {
+      const r = this.engine.moveMaze(dx, dy);
+      if (r.moved || r.won) this.renderCurrentScreen();
+      else this.syncToastAndCoins();
+    };
+    this.createButton('↑', dcx, dcy + 76, 68, 62, new Color(214, 234, 248, 245), () => step(0, -1));
+    this.createButton('←', dcx - 76, dcy, 68, 62, new Color(214, 234, 248, 245), () => step(-1, 0));
+    this.createButton('↓', dcx, dcy - 76, 68, 62, new Color(214, 234, 248, 245), () => step(0, 1));
+    this.createButton('→', dcx + 76, dcy, 68, 62, new Color(214, 234, 248, 245), () => step(1, 0));
     this.createButton('复位迷宫', dcx, dcy - 168, 164, 44, new Color(255, 255, 255, 245), () => {
-      this.resetMaze();
+      this.engine.resetMaze();
       this.showScreen('maze', `迷宫已复位，先踩黄色「${m.switchLabel}」开蓝漆铁门！`);
     });
   }
@@ -817,24 +647,19 @@ export class HuluBaoApp extends Component {
     this.setBackground('maze');
     this.spawnActor('char_brown', 0.28, 0.78, 0.44, { phase: 0.6 });
     this.spawnActor('char_pupu', 0.5, 0.8, 0.56, { phase: 0 });
-    this.spawnActor(this.ep.culpritKey, 0.74, 0.78, 0.44, { flipX: true, dim: true, phase: 1.8 });
+    this.spawnActor(this.engine.ep.culpritKey, 0.74, 0.78, 0.44, { flipX: true, dim: true, phase: 1.8 });
 
-    const score = Math.max(0, 100 - this.hintsUsed * 15 - this.wrongGuesses * 10);
-    const tier =
-      score >= 95 ? '完美破案 · 黄金呼噜旋风' :
-      score >= 70 ? '出色推理 · 经典噗噗一击' :
-      score >= 40 ? '勉强命中 · 乌龙小噗噗' :
-      '搞笑翻车 · 呼噜大打滑';
-
+    const { score, tier } = this.engine.getScoreAndTier();
     const banner = this.createRoundedBox('WinBanner', 720, 74, new Color(255, 243, 209, 246), new Color(61, 43, 31, 255), 3.5);
     banner.setParent(this.uiLayer!);
     banner.setPosition(0, 192, 0);
-    this.createLabel(banner, `${tier}（推理 ${score}/100 · 迷宫 ${this.mazeScore}）`, 22, new Color(61, 43, 31, 255), 680);
+    this.createLabel(banner, `${tier}（推理 ${score}/100 · 迷宫 ${this.engine.mazeScore}）`, 22, new Color(61, 43, 31, 255), 680);
 
-    const hasNext = this.epIndex < EPISODES.length - 1;
+    const hasNext = this.engine.epIndex < EPISODES.length - 1;
     if (hasNext) {
-      this.createButton(`进入第 ${this.epIndex + 2} 话 ›`, -10, -DESIGN_H / 2 + 100, 220, 52, new Color(88, 214, 141, 255), () => {
-        this.startEpisode(this.epIndex + 1);
+      this.createButton(`进入第 ${this.engine.epIndex + 2} 话 ›`, -10, -DESIGN_H / 2 + 100, 220, 52, new Color(88, 214, 141, 255), () => {
+        this.engine.startEpisode(this.engine.epIndex + 1);
+        this.renderCurrentScreen();
       });
       this.createButton('回选集页', 235, -DESIGN_H / 2 + 100, 180, 52, new Color(93, 173, 226, 255), () => {
         this.showScreen('episodes');

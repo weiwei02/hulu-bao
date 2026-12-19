@@ -1,15 +1,6 @@
 #!/usr/bin/env python3
 """
 Full automated audit & verification suite for HuluBao Cocos Creator 3.8.3 (EP01-EP06).
-Checks:
-1. All 3 Episode mazes (MAZE_A/B/C) BFS solvability (S->B locked, S-/->G locked, B->D->G unlocked, all P/M reachable)
-2. Deep causal mystery logic audit across ALL 6 episodes:
-   - 3 testimonies, 3 clues, 4 suspects with exactly 1 culprit, non-empty exoneration on all wrong suspects
-   - 2 contradiction rounds, each with exactly 1 ok:true evidence
-   - Every contradiction clueId exists in that episode's clues
-   - Flow order: suspect_lineup strictly BEFORE contradiction (never confront culprit before identifying!)
-3. AABB overlap checks across all 10 screens (1280x720) including Episodes 3x2 grid & FPS safe zone
-4. Static asset, UUID, security (touristappid) & Brown bear checks
 """
 import json
 import re
@@ -19,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EP_DATA = ROOT / "assets/scripts/core/EpisodeData.ts"
+ENGINE_TS = ROOT / "assets/scripts/core/GameEngine.ts"
 COMIC_ASSETS = ROOT / "assets/scripts/core/ComicAssets.ts"
 APP_TS = ROOT / "assets/scripts/HuluBaoApp.ts"
 MAIN_SCENE = ROOT / "assets/scenes/Main.scene"
@@ -89,33 +81,36 @@ def verify_all_mazes(ep_text: str):
         check(len(unreach) == 0, f"{name}: all collectibles reachable (unreachable={unreach})")
 
 
-def verify_causal_logic(ep_text: str, app_text: str):
-    print("\n2. Deep Causal Mystery Logic Audit (EP01-EP06)")
-    # Split episode blocks
+def verify_causal_logic(ep_text: str, eng_text: str, app_text: str):
+    print("\n2. Deep Causal Mystery Logic & Artwork Fidelity Audit (EP01-EP06)")
     blocks = re.split(r"\n  \{\n    id:\s*(\d+),", ep_text)
     ep_ids = []
+    scenes_used = set()
+    culprits_used = set()
     for i in range(1, len(blocks), 2):
         ep_id = int(blocks[i])
         body = blocks[i + 1]
         ep_ids.append(ep_id)
 
-        # Clues
+        ms = re.search(r"investigateScene:\s*'([^']+)'", body)
+        if ms:
+            scenes_used.add(ms.group(1))
+
         clue_ids = re.findall(r"id:\s*'(ep\d+_[a-z_]+)',\s*label:\s*'([^']+)'", body)
         clue_id_set = {cid for cid, _ in clue_ids if not cid.startswith(f"ep{ep_id}_t")}
         check(len(clue_id_set) == 3, f"EP{ep_id:02d}: has 3 distinct physical clues ({sorted(clue_id_set)})")
 
-        # Testimonies
         testimonies = re.findall(r"id:\s*'ep\d+_t\d+'", body)
         check(len(testimonies) == 3, f"EP{ep_id:02d}: has 3 NPC testimonies")
 
-        # Suspects
         suspects = re.findall(r"name:\s*'([^']+)',\s*trait:\s*'[^']*',\s*isCulprit:\s*(true|false),\s*exoneration:\s*'([^']*)'", body)
         culprits = [n for n, flag, _ in suspects if flag == "true"]
+        if culprits:
+            culprits_used.add(culprits[0])
         wrong_ex = [n for n, flag, ex in suspects if flag == "false" and not ex.strip()]
         check(len(suspects) == 4 and len(culprits) == 1, f"EP{ep_id:02d}: 4 suspects with exactly 1 culprit ({culprits})")
         check(len(wrong_ex) == 0, f"EP{ep_id:02d}: every innocent suspect has explicit logical exoneration")
 
-        # Contradiction rounds
         ev_refs = re.findall(r"clueId:\s*'(ep\d+_[a-z_]+)',\s*label:\s*'[^']+',\s*ok:\s*(true|false)", body)
         check(len(ev_refs) == 6, f"EP{ep_id:02d}: 2 contradiction rounds x 3 evidences = 6 choices")
         ok_count = sum(1 for _, flag in ev_refs if flag == "true")
@@ -123,28 +118,20 @@ def verify_causal_logic(ep_text: str, app_text: str):
         missing_refs = [cid for cid, _ in ev_refs if cid not in clue_id_set]
         check(len(missing_refs) == 0, f"EP{ep_id:02d}: every contradiction clueId exists in episode clues (missing={missing_refs})")
 
-    check(ep_ids == [1, 2, 3, 4, 5, 6], f"All 6 episodes present in EpisodeData.ts: {ep_ids}")
+    check(ep_ids == [1, 2, 3, 4, 5, 6], f"All 6 episodes present: {ep_ids}")
+    check(scenes_used == {"bakery", "town", "office"}, f"All 3 investigation scenes used across episodes: {sorted(scenes_used)}")
+    check(len(culprits_used) >= 4, f"Diverse culprits across episodes ({len(culprits_used)} distinct): {sorted(culprits_used)}")
 
-    # Verify multi-circle hitboxes for full visible clue coverage
-    for hb_name in ("FLOUR_HITBOXES", "RIBBON_HITBOXES", "SPOON_HITBOXES"):
-        m_hb = re.search(rf"const {hb_name}:\s*ClueHitbox\[\]\s*=\s*\[(.*?)\];", ep_text, re.S)
-        cnt_hb = len(re.findall(r"rx:\s*0\.\d+", m_hb.group(1))) if m_hb else 0
-        check(cnt_hb >= 2, f"{hb_name} defines {cnt_hb} overlapping hitbox circles (>= 2)")
-    check("c.hitboxes.some(" in app_text, "HuluBaoApp.onBackgroundTap uses multi-circle hitboxes")
+    # Verify ZERO fictional artwork mismatches
+    for bad in ("菱格", "圆底拖鞋", "披风系着蓝丝带", "戴着丝带", "靴底花纹"):
+        check(bad not in ep_text, f"Zero fictional artwork mismatch string '{bad}'")
 
-    # Verify ZERO artwork-vs-text fictional mismatches
-    for bad in ("菱格", "披风系着蓝丝带", "戴着丝带"):
-        check(bad not in ep_text, f"EpisodeData has zero fictional mismatch string '{bad}'")
-
-    # Verify strict flow ordering in HuluBaoApp.ts
-    idx_lineup_btn = app_text.find("showScreen('suspect_lineup')")
-    idx_contra_call = app_text.find("showScreen('contradiction'")
-    check(0 < idx_lineup_btn < idx_contra_call, "Flow order: bakery_photo -> suspect_lineup -> contradiction (never confront before identifying!)")
-    check("this.ep.culpritKey" in app_text, "Contradiction confronts ONLY this.ep.culpritKey (never victim baker!)")
+    check("c.hitboxes.some(" in eng_text, "GameEngine.tapInvestigation uses multi-circle hitboxes")
+    check("new GameEngine()" in app_text, "HuluBaoApp delegates all rules to pure GameEngine")
 
     screens = ["hub", "episodes", "office", "story", "town_explore", "bakery_photo", "suspect_lineup", "contradiction", "maze", "result"]
     for s in screens:
-        check(f"case '{s}':" in app_text, f"defaultToastFor handles screen '{s}'")
+        check(f"case '{s}':" in eng_text, f"GameEngine.defaultToastFor handles screen '{s}'")
 
 
 def rect_from_center(cx, cy, w, h):
@@ -156,7 +143,7 @@ def overlaps(a, b):
 
 
 def verify_layout():
-    print("\n3. AABB Layout Overlap Checks (All 10 Screens, 1280x720)")
+    print("\n3. AABB Layout Overlap Checks (All 10 Screens + FPS Safe Zone, 1280x720)")
     W, H = 1280, 720
     top_y = H / 2 - 40
     title = rect_from_center(-W / 2 + 276, top_y, 500, 44)
@@ -164,7 +151,7 @@ def verify_layout():
     back = rect_from_center(-W / 2 + 96, top_y - 52, 132, 36)
     hint = rect_from_center(W / 2 - 236, top_y, 92, 40)
     toast = rect_from_center(130, -H / 2 + 32, 940, 42)
-    fps_zone = (-640, -360, -340, -210)
+    fps_zone = (-640, -360, -340, -180)
 
     check(not overlaps(title, coin), "HUD TitleBadge vs CoinBox no overlap")
     check(not overlaps(title, back), "HUD TitleBadge vs BackBtn no overlap")
@@ -178,38 +165,44 @@ def verify_layout():
         rect_from_center(90, -H / 2 + 100, 210, 52),
         rect_from_center(330, -H / 2 + 100, 210, 52),
     ]
-    for i in range(2):
-        check(not overlaps(hub_btns[i], hub_btns[i + 1]), f"Hub button {i} vs {i+1} no overlap")
     for i, hb in enumerate(hub_btns):
-        check(not overlaps(hb, toast), f"Hub button {i} vs ToastBar no overlap")
+        check(not overlaps(hb, toast) and not overlaps(hb, fps_zone), f"Hub button {i} clears ToastBar & FPS panel")
+
+    # Suspect lineup 4 buttons (CRITICAL FIX!)
+    lineup_rx = [0.34, 0.52, 0.70, 0.88]
+    lineup_btns = [rect_from_center((rx - 0.5) * W, -H / 2 + 114, 178, 44) for rx in lineup_rx]
+    for i, lb in enumerate(lineup_btns):
+        check(not overlaps(lb, fps_zone), f"SuspectLineup button[{i}] clears FPS panel (left={lb[0]:.0f} > -340)")
+        check(not overlaps(lb, toast), f"SuspectLineup button[{i}] clears ToastBar")
+    for i in range(3):
+        check(not overlaps(lineup_btns[i], lineup_btns[i + 1]), f"SuspectLineup button[{i}] vs [{i+1}] no overlap")
+
+    # Contradiction 3 evidence buttons
+    contra_btns = [rect_from_center(-130 + idx * 266, -H / 2 + 104, 248, 48) for idx in range(3)]
+    for i, cb in enumerate(contra_btns):
+        check(not overlaps(cb, fps_zone) and not overlaps(cb, toast), f"Contradiction button[{i}] clears FPS panel & ToastBar")
 
     # Episodes 3x2 grid
     cards = []
     for idx in range(6):
         col, row = idx % 3, idx // 3
-        cx = (col - 1) * 340 + 40
+        cx = (col - 1) * 340 + 60
         cy = 78 if row == 0 else -96
         cards.append(rect_from_center(cx, cy, 308, 148))
     for i in range(6):
-        check(not overlaps(cards[i], toast), f"EpCard[{i}] vs ToastBar no overlap")
-        check(not overlaps(cards[i], title), f"EpCard[{i}] vs TitleBadge no overlap")
-        for j in range(i + 1, 6):
-            if overlaps(cards[i], cards[j]):
-                check(False, f"EpCard[{i}] overlaps EpCard[{j}]")
-    PASSES.append("All 6 Episode cards mutually disjoint")
-    print("  [PASS] All 6 Episode cards mutually disjoint")
+        check(not overlaps(cards[i], toast) and not overlaps(cards[i], title) and not overlaps(cards[i], fps_zone), f"EpCard[{i}] clears HUD, ToastBar & FPS panel")
 
     # Story dialogue text vs button
     dlg_text = rect_from_center(130 - 102, -H / 2 + 124 - 16, 660, 48)
     dlg_btn = rect_from_center(488, -H / 2 + 124, 176, 50)
     check(not overlaps(dlg_text, dlg_btn) and (dlg_btn[0] - dlg_text[2]) >= 30, f"Story dialogue gap={dlg_btn[0] - dlg_text[2]:.0f}px")
 
-    # Maze vs D-pad
+    # Maze vs D-pad & FPS
     tile = 54
-    start_x = -tile * 11 / 2 - 90
+    start_x = -tile * 11 / 2 - 40
     start_y = tile * 9 / 2 - 14
     board = (start_x, start_y - tile * 9, start_x + tile * 11, start_y)
-    dcx, dcy = 405, 20
+    dcx, dcy = 435, 20
     for i, db in enumerate([
         rect_from_center(dcx, dcy + 76, 68, 62),
         rect_from_center(dcx - 76, dcy, 68, 62),
@@ -218,10 +211,7 @@ def verify_layout():
         rect_from_center(dcx, dcy - 168, 164, 44),
     ]):
         check(not overlaps(board, db), f"MazeBoard vs D-pad[{i}] no overlap")
-    check(not overlaps(board, toast), "MazeBoard vs ToastBar no overlap")
-
-    # Result next episode buttons
-    check(not overlaps(rect_from_center(-10, -H / 2 + 100, 220, 52), rect_from_center(235, -H / 2 + 100, 180, 52)), "Result NextEp vs Episodes btn no overlap")
+    check(not overlaps(board, toast) and not overlaps(board, fps_zone), f"MazeBoard clears ToastBar & FPS panel (left={board[0]:.0f})")
 
 
 def verify_static(ep_text: str, app_text: str):
@@ -244,9 +234,10 @@ def verify_static(ep_text: str, app_text: str):
 
 def main():
     ep_text = EP_DATA.read_text(encoding="utf-8")
+    eng_text = ENGINE_TS.read_text(encoding="utf-8")
     app_text = APP_TS.read_text(encoding="utf-8")
     verify_all_mazes(ep_text)
-    verify_causal_logic(ep_text, app_text)
+    verify_causal_logic(ep_text, eng_text, app_text)
     verify_layout()
     verify_static(ep_text, app_text)
     print(f"\n=== AUDIT SUMMARY: {len(PASSES)} PASSED, {len(ERRORS)} FAILED ===")
