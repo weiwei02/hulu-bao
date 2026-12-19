@@ -28,10 +28,6 @@ export interface MazeMoveResult {
   toast: string;
 }
 
-/**
- * 纯 TypeScript、零 Cocos 依赖的核心推理游戏状态机。
- * 同时驱动 Cocos Creator 运行时（HuluBaoApp.ts）与自动化全流程试玩测试脚本。
- */
 export class GameEngine {
   public screen: ScreenId = 'hub';
   public epIndex = 0;
@@ -49,6 +45,7 @@ export class GameEngine {
   public suspectPicked: string | null = null;
   public contraRound = 0;
   public contraSolved = false;
+  public notebookOpen = false;
 
   public playerPos = { x: 1, y: 1 };
   public gateOpen = false;
@@ -91,16 +88,16 @@ export class GameEngine {
       case 'story':
         return `开场剧场 ${this.dialogueIdx + 1}/${ep.introBeats.length}：点击对话框或「下一幕」继续`;
       case 'town_explore':
-        return `证言走访 (${this.testimonyCount}/3)：逐个点击 3 位证人收集关键证言！`;
+        return `证言走访 (${this.testimonyCount}/3)：逐个点击 3 位证人收集关键证言，随时可点右上角「笔记」回看！`;
       case 'bakery_photo':
         return `开放搜证 (${this.foundCount}/3)：自行观察画面，直接点击 3 处可疑物证！`;
       case 'suspect_lineup':
-        return '根据证言与 3 件物证，先指认出真正的当事人，再当面对质！';
+        return '结合「笔记」里的证言与 3 件物证，先指认出真正的当事人，再当面对质！';
       case 'contradiction':
-        return `当面对质 ${ep.culpritName}（第 ${this.contraRound + 1}/2 轮）：选出直接戳穿谎言的物证！`;
+        return `当面对质 ${ep.culpritName}（第 ${this.contraRound + 1}/${ep.contraRounds.length} 轮）：选出直接戳穿谎言的物证！`;
       case 'maze':
         return this.gateOpen
-          ? `蓝漆铁门已开启！快追上「${ep.culpritName}」！`
+          ? `蓝漆铁门已开启！用方向键/WASD 或右侧按钮追上「${ep.culpritName}」！`
           : `11×9 迷宫追捕：先踩黄色「${ep.maze.switchLabel}」开铁门，再抓住${ep.culpritName}！`;
       case 'result':
         return `破案成功！获得 ${ep.fragment}`;
@@ -109,7 +106,13 @@ export class GameEngine {
 
   public goTo(next: ScreenId, customToast?: string): void {
     this.screen = next;
+    this.notebookOpen = false;
     this.toastText = customToast ?? this.defaultToastFor(next);
+  }
+
+  public toggleNotebook(force?: boolean): boolean {
+    this.notebookOpen = force !== undefined ? force : !this.notebookOpen;
+    return this.notebookOpen;
   }
 
   public startEpisode(idx: number): void {
@@ -124,6 +127,7 @@ export class GameEngine {
     this.suspectPicked = null;
     this.contraRound = 0;
     this.contraSolved = false;
+    this.notebookOpen = false;
     this.resetMaze();
     this.goTo('office');
   }

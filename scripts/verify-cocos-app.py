@@ -112,9 +112,9 @@ def verify_causal_logic(ep_text: str, eng_text: str, app_text: str):
         check(len(wrong_ex) == 0, f"EP{ep_id:02d}: every innocent suspect has explicit logical exoneration")
 
         ev_refs = re.findall(r"clueId:\s*'(ep\d+_[a-z_]+)',\s*label:\s*'[^']+',\s*ok:\s*(true|false)", body)
-        check(len(ev_refs) == 6, f"EP{ep_id:02d}: 2 contradiction rounds x 3 evidences = 6 choices")
+        check(len(ev_refs) >= 6 and len(ev_refs) % 3 == 0, f"EP{ep_id:02d}: >=2 contradiction rounds x 3 evidences (got {len(ev_refs)})")
         ok_count = sum(1 for _, flag in ev_refs if flag == "true")
-        check(ok_count == 2, f"EP{ep_id:02d}: exactly 2 winning evidences across 2 rounds")
+        check(ok_count >= 2 and ok_count * 3 == len(ev_refs), f"EP{ep_id:02d}: exactly 1 winning evidence per contradiction round (got {ok_count} wins)")
         missing_refs = [cid for cid, _ in ev_refs if cid not in clue_id_set]
         check(len(missing_refs) == 0, f"EP{ep_id:02d}: every contradiction clueId exists in episode clues (missing={missing_refs})")
 
@@ -240,6 +240,17 @@ def main():
     verify_causal_logic(ep_text, eng_text, app_text)
     verify_layout()
     verify_static(ep_text, app_text)
+    # 5. Maze zero-text & vector icon rendering check + Notebook & SceneProps
+    app_text = open("assets/scripts/HuluBaoApp.ts", encoding="utf-8").read()
+    rm_s = app_text.find("private renderMaze()")
+    rm_e = app_text.find("private spawnMazeSprite(")
+    rm_body = app_text[rm_s:rm_e] if rm_s != -1 and rm_e != -1 else ""
+    check(rm_s != -1 and "createWorldLabel" not in rm_body, "Maze board has ZERO Chinese text labels inside tiles")
+    for sym in ["drawSwitchIcon", "drawGateIcon", "drawPie", "drawStar", "MazeLegend"]:
+        check(sym in rm_body, f"Maze renders vector icon/legend: {sym}")
+    for feat in ["renderNotebookModal", "renderEpisodeSceneProps", "Input.EventType.KEY_DOWN"]:
+        check(feat in app_text, f"HuluBaoApp includes feature: {feat}")
+
     print(f"\n=== AUDIT SUMMARY: {len(PASSES)} PASSED, {len(ERRORS)} FAILED ===")
     if ERRORS:
         for e in ERRORS:
