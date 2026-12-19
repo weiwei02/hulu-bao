@@ -420,6 +420,15 @@ export class HuluBaoApp extends Component {
     this.setBackground(ep.investigateScene);
     this.spawnActor('char_pupu', 0.9, 0.88, 0.34, { phase: 0, flipX: true });
 
+    // 第 1 话专属现场可见物证：在打翻的白面粉堆上绘制怪盗 U 遗落的紫色「U」字预告卡
+    if (ep.id === 1 && this.uiLayer) {
+      const card = this.createRoundedBox('ThiefUCard', 44, 30, new Color(116, 75, 162, 245), new Color(255, 224, 130, 255), 2.5);
+      card.setParent(this.uiLayer);
+      card.setPosition((0.20 - 0.5) * DESIGN_W, (0.5 - 0.79) * DESIGN_H, 0);
+      card.angle = -18;
+      this.createLabel(card, 'U', 18, new Color(255, 236, 179, 255), 34);
+    }
+
     const remaining = ep.clues.filter((c) => !this.engine.cluesFound[c.id]);
     if (remaining.length > 0) {
       this.createButton('提示', DESIGN_W / 2 - 236, DESIGN_H / 2 - 40, 92, 40, new Color(255, 255, 255, 240), () => {
