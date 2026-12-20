@@ -49,7 +49,7 @@ const PUZZLE_NAME_TO_TYPE: Record<string, PuzzleType> = {
   '凑数破解暗格': 'make_target',
   '极速档案编号': 'number_sort',
   '侦探道具连连看': 'pair_match',
-  '噗噗绝技抓拍': 'fart_timing',
+  '呼噜绝技抓拍': 'fart_timing',
   '齿轮转盘校准': 'safe_dial',
   '彩虹文字陷阱': 'color_stroop',
   '预告函规律破译': 'pattern_seq',

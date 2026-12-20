@@ -16,7 +16,7 @@ export const CHARACTER_CATALOG: CharacterProfile[] = [
     "role": "主角侦探",
     "sprite": "char_pupu",
     "badge": "#E8A838",
-    "trait": "冷静敏锐、爱吃红薯派、关键时刻会用噗噗绝技"
+    "trait": "冷静敏锐、爱吃红薯派、关键时刻会用呼噜绝技"
   },
   {
     "id": "char_brown",

@@ -1306,7 +1306,7 @@ function renderPairMatch(p: PuzzleInstance, ctx: PuzzleRenderContext): void {
 }
 
 // ============================================================
-// 22. Fart Timing (呼噜宝噗噗绝技抓拍 — 60fps needle!)
+// 22. Fart Timing (呼噜宝呼噜绝技抓拍 — 60fps needle!)
 // ============================================================
 function renderFartTiming(p: PuzzleInstance, ctx: PuzzleRenderContext, refs: PuzzleLiveRefs): void {
   ctx.createLabel(
@@ -1345,7 +1345,7 @@ function renderFartTiming(p: PuzzleInstance, ctx: PuzzleRenderContext, refs: Puz
   needle.setPosition(barX - barW / 2 + p.data.pos * barW, barY, 0);
   refs.fartNeedle = needle;
 
-  ctx.addButton(ctx.root, '💨 噗噗释放！', 120, -106, 260, 72, '#F7A83B', '#FFFFFF', () => ctx.onAction({ kind: 'fire' }), 26);
+  ctx.addButton(ctx.root, '💨 呼噜释放！', 120, -106, 260, 72, '#F7A83B', '#FFFFFF', () => ctx.onAction({ kind: 'fire' }), 26);
 }
 
 // ============================================================

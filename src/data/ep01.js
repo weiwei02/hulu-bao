@@ -97,7 +97,7 @@ const SKETCH_SLOTS = [
     title: '帽子或发饰',
     options: [
       { id: 'blue_hat', label: '蓝丝带小礼帽', correct: true, hint: '提示：看看证物袋里的蓝丝带' },
-      { id: 'chef_hat', label: '白色高厨师帽', correct: false, wrongMsg: '噗噗，面包店长一直在柜台后面呢！' },
+      { id: 'chef_hat', label: '白色高厨师帽', correct: false, wrongMsg: '呼噜，面包店长一直在柜台后面呢！' },
     ],
   },
   {
@@ -154,7 +154,7 @@ const NOTEBOOK_SHOP = [
   { id: 'card_brown', cat: '角色卡', name: '布朗背带裤卡', cost: 40 },
   { id: 'card_phantom', cat: '稀有卡', name: '怪盗布噜预告卡', cost: 120 },
   { id: 'bgm_bakery', cat: 'BGM', name: '甜蜜面包屋圆舞曲', cost: 100 },
-  { id: 'voice_pupu_01', cat: '语音', name: '“噗噗！我闻到了真相！”', cost: 80 },
+  { id: 'voice_pupu_01', cat: '语音', name: '“呼噜！我闻到了真相！”', cost: 80 },
   { id: 'voice_brown_01', cat: '语音', name: '“侦探先生，发现新脚印！”', cost: 80 },
 ];
 

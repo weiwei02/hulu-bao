@@ -476,6 +476,20 @@ class RemoteAssetManager {
         return this.loadSpriteFrame(meta.path, meta.ext);
     }
 
+    /** 是否按需启用 COS 上的自定义主角立绘（由本地 cos.config.local.ts 控制） */
+    public shouldUseRemoteMainCast(): boolean {
+        return COS_CONFIG.characterSource === 'cos' && Boolean(COS_CONFIG.bucket) && Boolean(COS_CONFIG.prefix);
+    }
+
+    /** 按需下载 COS 自定义主角立绘（用于覆盖本地开源默认立绘，失败时静默回退本地） */
+    public loadCustomMainCastSprite(key: string): Promise<SpriteFrame | null> {
+        if (!this.shouldUseRemoteMainCast()) {
+            return Promise.resolve(null);
+        }
+        const dir = (COS_CONFIG.customCharacterPath || 'characters_custom').replace(/^\/+|\/+$/g, '');
+        return this.loadSpriteFrame(`${dir}/${key}.png`, '.png');
+    }
+
     /** 按需下载大体积背景/角色贴图并缓存 SpriteFrame */
     public loadHeavyAsset(assetKey: string): Promise<SpriteFrame | null> {
         const meta = REMOTE_HEAVY_ASSETS[assetKey];

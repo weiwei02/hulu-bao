@@ -217,7 +217,8 @@ export class HuluBaoApp extends Component {
   private preloadAllAssets() {
     const entries: Array<[string, string]> = [];
     (Object.keys(COMIC_SCENE_PATHS) as ComicSceneKey[]).forEach((k) => entries.push([k, COMIC_SCENE_PATHS[k]]));
-    (Object.keys(CHARACTER_SPRITE_PATHS) as CharacterSpriteKey[]).forEach((k) => entries.push([k, CHARACTER_SPRITE_PATHS[k]]));
+    const charKeys = Object.keys(CHARACTER_SPRITE_PATHS) as CharacterSpriteKey[];
+    charKeys.forEach((k) => entries.push([k, CHARACTER_SPRITE_PATHS[k]]));
 
     let done = 0;
     const total = entries.length;
@@ -228,6 +229,30 @@ export class HuluBaoApp extends Component {
         done += 1;
         if (done >= total) {
           this.showScreen('hub');
+          this.overrideMainCastFromCosIfEnabled(charKeys);
+        }
+      });
+    }
+  }
+
+  /**
+   * When local `cos.config.local.ts` sets `characterSource: 'cos'`,
+   * fetch custom main cast sprites from COS on demand and swap them in place.
+   * Built-in open-source sprites remain loaded as instant offline fallback.
+   */
+  private overrideMainCastFromCosIfEnabled(charKeys: CharacterSpriteKey[]) {
+    if (!remoteAssets.shouldUseRemoteMainCast()) return;
+    let updated = false;
+    let pending = charKeys.length;
+    for (const key of charKeys) {
+      remoteAssets.loadCustomMainCastSprite(key).then((sf) => {
+        if (remoteAssets.isUsableFrame(sf)) {
+          this.frames[key] = sf;
+          updated = true;
+        }
+        pending -= 1;
+        if (pending === 0 && updated && this.node?.isValid) {
+          this.renderCurrentScreen();
         }
       });
     }

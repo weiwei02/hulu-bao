@@ -41,7 +41,7 @@ const EP01_INTRO_DIALOGUES = [
     speaker: '呼噜宝',
     who: 'pupu',
     scene: 'bakery',
-    text: '别着急，噗噗！真相就藏在细节里。小助手，带上放大镜跟我们出发！',
+    text: '别着急，呼噜！真相就藏在细节里。小助手，带上放大镜跟我们出发！',
     hint: '点击「去小镇探索」正式开始调查',
   },
 ];

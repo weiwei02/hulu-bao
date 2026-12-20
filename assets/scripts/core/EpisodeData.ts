@@ -8006,7 +8006,7 @@ export const EPISODES: EpisodeDef[] = [
       }
     ],
     "puzzleType": "fart_timing",
-    "puzzleTitle": "噗噗绝技抓拍 (Lv.3)"
+    "puzzleTitle": "呼噜绝技抓拍 (Lv.3)"
   },
   {
     "id": 30,
@@ -17087,7 +17087,7 @@ export const EPISODES: EpisodeDef[] = [
       }
     ],
     "puzzleType": "fart_timing",
-    "puzzleTitle": "噗噗绝技抓拍 (Lv.6)"
+    "puzzleTitle": "呼噜绝技抓拍 (Lv.6)"
   },
   {
     "id": 60,
@@ -17233,7 +17233,7 @@ export const EPISODES: EpisodeDef[] = [
       {
         "id": "ep60_d1",
         "label": "烟雾诱饵弹",
-        "note": "【干扰项】怪盗 U 扔出的彩色烟雾弹，已被呼噜宝的噗噗绝技吹散！",
+        "note": "【干扰项】怪盗 U 扔出的彩色烟雾弹，已被呼噜宝的呼噜绝技吹散！",
         "hint": "烟雾弹是干扰项。",
         "isDistractor": true,
         "hitboxes": [

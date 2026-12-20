@@ -88,7 +88,7 @@ def verify_puzzles_and_engine(cat_text: str, ren_text: str, eng_text: str, app_t
     rm_e = ren_text.find("function renderSpotOdd(")
     rm_body = ren_text[rm_s:rm_e] if rm_s != -1 and rm_e != -1 else ""
     check(rm_s != -1 and "createLabel" not in rm_body, "Maze board has ZERO Chinese text labels inside tiles")
-    check("drawClueIcon(" in ren_text and "renderFartTiming(" in ren_text, "PuzzleRenderer implements vector icons & 呼噜宝噗噗绝技")
+    check("drawClueIcon(" in ren_text and "renderFartTiming(" in ren_text, "PuzzleRenderer implements vector icons & 呼噜宝呼噜绝技")
 
     for sym in ["canEnterInvestigation", "canEnterDeduction", "canEnterSuspectLineup", "submitDeduction", "deductionScore", "puzzleScore", "detectiveScore", "selectedSeason", "playgroundDifficulty"]:
         check(sym in eng_text, f"GameEngine implements symbol: {sym}")

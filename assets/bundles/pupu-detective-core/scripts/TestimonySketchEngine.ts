@@ -119,8 +119,8 @@ export class TestimonySketchEngine {
 
   static tierLabel(score: number): string {
     if (score >= 100) return '完美破案 · 黄金呼噜旋风';
-    if (score >= 70) return '出色推理 · 经典噗噗一击';
-    if (score >= 40) return '勉强命中 · 乌龙小噗噗';
+    if (score >= 70) return '出色推理 · 经典呼噜一击';
+    if (score >= 40) return '勉强命中 · 乌龙小呼噜';
     return '搞笑翻车 · 呼噜大打滑';
   }
 }

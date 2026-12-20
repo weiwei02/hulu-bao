@@ -207,8 +207,8 @@ function finishEpisode(cleared) {
   const infScore = Math.max(0, Math.min(100, Math.round((correctSlots / SKETCH_SLOTS.length) * 100 - state.sketchWrongs * 8)));
   const tierLabel =
     infScore >= 100 ? '完美破案 · 黄金呼噜旋风' :
-    infScore >= 70 ? '出色推理 · 经典噗噗一击' :
-    infScore >= 40 ? '勉强命中 · 乌龙小噗噗' :
+    infScore >= 70 ? '出色推理 · 经典呼噜一击' :
+    infScore >= 40 ? '勉强命中 · 乌龙小呼噜' :
     '搞笑翻车 · 呼噜大打滑';
 
   const totalMaze = state.mazeScore + (cleared ? 1500 + state.timeLeft * 45 : 0);

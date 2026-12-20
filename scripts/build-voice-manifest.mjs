@@ -56,7 +56,7 @@ const ROLE_TO_VOICE = {
 
 function roleFromSpeaker(speaker, npcKey = '') {
   const s = `${npcKey} ${speaker}`.toLowerCase();
-  if (s.includes('pupu') || s.includes('呼噜宝') || s.includes('噗噗')) return 'pupu';
+  if (s.includes('pupu') || s.includes('呼噜宝') || s.includes('呼噜')) return 'pupu';
   if (s.includes('brown') || s.includes('布朗')) return 'brown';
   if (s.includes('police') || s.includes('警官') || s.includes('局长') || s.includes('保安') || s.includes('门卫')) return 'police';
   if (s.includes('baker') || s.includes('老板') || s.includes('馆长') || s.includes('园长')) return 'baker';

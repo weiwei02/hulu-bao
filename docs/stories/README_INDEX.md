@@ -81,7 +81,7 @@
 - [EP56_FULL_SCRIPT.md](EP56_FULL_SCRIPT.md) · 《交响乐团失踪的象牙指挥棒》 · 真凶：考拉管理员 · 机关：`彩虹文字陷阱`
 - [EP57_FULL_SCRIPT.md](EP57_FULL_SCRIPT.md) · 《一夜蒸发的五吨集装箱》 · 真凶：怪盗 U · 机关：`证物分类排除`
 - [EP58_FULL_SCRIPT.md](EP58_FULL_SCRIPT.md) · 《绿叶镇百年地下暗道密码》 · 真凶：山羊老教授 · 机关：`侦探道具连连看`
-- [EP59_FULL_SCRIPT.md](EP59_FULL_SCRIPT.md) · 《决战前夜·六重藏头预告函》 · 真凶：怪盗 U · 机关：`噗噗绝技抓拍`
+- [EP59_FULL_SCRIPT.md](EP59_FULL_SCRIPT.md) · 《决战前夜·六重藏头预告函》 · 真凶：怪盗 U · 机关：`呼噜绝技抓拍`
 - [EP60_FULL_SCRIPT.md](EP60_FULL_SCRIPT.md) · 《【全剧大结局】守护黄金幸福胡萝卜！》 · 真凶：怪盗 U · 机关：`齿轮转盘校准`
 
 ## 第 7 季 · 竹林茶庄与古镇夜市（Lv.3–4 · 已完稿）

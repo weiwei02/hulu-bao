@@ -89,7 +89,7 @@ const CORE_PUZZLE_CATALOG: PuzzleMeta[] = [
   { type: 'color_stroop', index: 26, title: '彩虹文字陷阱', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 30, maxMistakes: 3, ipFlavor: '抵抗变色墨水的视觉干扰测试', howToPlay: '别被字面意思骗了！选出汉字实际涂着的「字体颜色」！' },
   { type: 'odd_category', index: 27, title: '证物分类排除', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 40, maxMistakes: 3, ipFlavor: '从四项物品中快速筛出逻辑异类', howToPlay: '找出 4 张卡片中唯一不属于同一类的那一项！' },
   { type: 'pair_match', index: 28, title: '侦探道具连连看', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 42, maxMistakes: 3, ipFlavor: '为呼噜宝与小熊布朗快速配齐办案装备', howToPlay: '先点左侧道具，再点右侧对应功能，配齐全部 4 组！' },
-  { type: 'fart_timing', index: 29, title: '噗噗绝技抓拍', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 28, maxMistakes: 3, ipFlavor: '呼噜宝招牌「噗噗」绝技精准蓄力释放', howToPlay: '等高速摆动指针滑进绿色完美区时按下「噗噗释放」！' },
+  { type: 'fart_timing', index: 29, title: '呼噜绝技抓拍', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 28, maxMistakes: 3, ipFlavor: '呼噜宝招牌「呼噜」绝技精准蓄力释放', howToPlay: '等高速摆动指针滑进绿色完美区时按下「呼噜释放」！' },
   { type: 'safe_dial', index: 30, title: '齿轮转盘校准', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 40, maxMistakes: 3, ipFlavor: '将防盗齿轮转盘拧到精确刻度锁定真凶', howToPlay: '用左转/右转按钮把指针精准拨到绿色目标刻度并锁定！' },
 ];
 
@@ -1435,10 +1435,10 @@ export function applyPuzzleAction(p: PuzzleInstance, action: PuzzleAction): Puzz
           p.data.hits += 1;
           if (p.data.hits >= p.data.targetHits) {
             p.status = 'won';
-            return { ok: true, scoreDelta: 30, message: '噗噗——绝技连击命中！目标被彻底熏晕！', changed: true };
+            return { ok: true, scoreDelta: 30, message: '呼噜——绝技连击命中！目标被彻底熏晕！', changed: true };
           }
           p.data.speed = Math.min(1.5, p.data.speed + 0.15);
-          return { ok: true, scoreDelta: 8, message: `完美噗噗命中！（${p.data.hits}/${p.data.targetHits}）`, changed: true };
+          return { ok: true, scoreDelta: 8, message: `完美呼噜命中！（${p.data.hits}/${p.data.targetHits}）`, changed: true };
         }
         return recordMistake(p, 10, '时机偏了！等指针进绿色完美区再放！');
       }
