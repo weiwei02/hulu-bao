@@ -3,8 +3,8 @@
   "common": {
     "buildPath": "project://build",
     "outputName": "wechatgame",
-    "debug": true,
-    "sourceMaps": true,
+    "debug": false,
+    "sourceMaps": false,
     "name": "hulu-bao"
   },
   "BuildTaskManager": {
@@ -15,7 +15,7 @@
     "wechatgame": {
       "appid": "touristappid",
       "orientation": "landscape",
-      "separateEngine": true,
+      "separateEngine": false,
       "wasm": "wasm",
       "enabelWebGL2": "off"
     }
