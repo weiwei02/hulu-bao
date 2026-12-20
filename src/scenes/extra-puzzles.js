@@ -36,7 +36,7 @@ function renderStoryIntro(ctx, hitBoxes, W, H, padX, padY, state, t) {
   drawComicCover(ctx, sceneKey, bx, top, bw, innerH);
   ctx.restore();
 
-  // 双角色同框演出：左侧固定呼噜宝（屁屁脸侦探），右侧根据幕次切换对手/搭档
+  // 双角色同框演出：左侧固定呼噜宝侦探，右侧根据幕次切换对手/搭档
   const speakerKey = speakerToChar(line.speaker);
   const leftKey = 'char_pupu';
   const rightKey = sceneKey === 'office' ? 'char_brown' : 'char_baker';
@@ -93,7 +93,7 @@ function renderContradiction(ctx, hitBoxes, W, H, padX, padY, state, t) {
   ctx.fillRect(bx, top, bw, innerH);
   ctx.restore();
 
-  // 对质舞台：呼噜宝屁屁脸 vs 面包屋老板（反驳成功后老板吓跳 + 中间炸出“呼噜！等等！”）
+  // 对质舞台：呼噜宝侦探 vs 面包屋老板（反驳成功后老板吓跳 + 中间炸出“呼噜！等等！”）
   const footY = top + innerH - 72;
   const chH = Math.min(innerH * 0.62, 180);
   drawCharacter(ctx, 'char_pupu', bx + bw * 0.2, footY, chH, {

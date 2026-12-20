@@ -104,7 +104,7 @@ function renderPhoto(ctx, hitBoxes, W, H, padX, padY, state) {
     ctx.stroke();
   }
 
-  // 右下角探头陪你找线索的呼噜宝屁屁脸！
+  // 右下角探头陪你找线索的呼噜宝侦探！
   drawCharacter(ctx, 'char_pupu', sx + sceneW - 46, top + innerH + 6, Math.min(110, innerH * 0.4), { shadow: false });
 
   ctx.strokeStyle = 'rgba(255,255,255,0.65)';
@@ -306,7 +306,7 @@ function renderMaze(ctx, hitBoxes, W, H, padX, padY, state, t) {
     ctx.fillText(it.label, cx, cy + 0.5);
   });
 
-  // 真实屁屁脸侦探小精灵在迷宫中奔跑！
+  // 呼噜宝侦探小精灵在迷宫中奔跑！
   const px = gx + (state.player.x + 0.5) * tile;
   const pFoot = gy + (state.player.y + 1) * tile - 1;
   const drawnHero = drawCharacter(ctx, 'char_pupu', px, pFoot, tile * 1.18, { time: t, phase: 0, shadow: false });

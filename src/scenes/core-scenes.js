@@ -32,7 +32,7 @@ function renderHub(ctx, hitBoxes, W, H, padX, padY, state, t) {
   const leftW = Math.round((W - padX * 2 - 42) * 0.66);
   const lx = padX + 14;
 
-  // 全幅小镇漫画场景 + 完整 Q 版主角团登场（呼噜宝屁屁脸 + 布朗 + 见习小助手）
+  // 全幅小镇漫画场景 + 完整 Q 版主角团登场（呼噜宝侦探 + 布朗 + 见习小助手）
   roundRect(ctx, lx, top, leftW, innerH, 18, COLORS.amberSoft, COLORS.outline, 2.8, 4);
   ctx.save();
   roundRect(ctx, lx + 2, top + 2, leftW - 4, innerH - 4, 16, null, null, 0);
@@ -61,7 +61,7 @@ function renderHub(ctx, hitBoxes, W, H, padX, padY, state, t) {
   });
   if (appBox) hitBoxes.push({ id: 'poke_apprentice', ...appBox });
 
-  // 呼噜宝屁屁脸侦探（C 位主角！可点击互动）
+  // 呼噜宝侦探（C 位主角！可点击互动）
   const pupuBox = drawCharacter(ctx, 'char_pupu', lx + leftW * 0.48, groundY + 6, pupuH, {
     time: t, phase: 0, highlight: true, bounce: state.bounceChar === 'pupu',
   });
@@ -84,7 +84,7 @@ function renderHub(ctx, hitBoxes, W, H, padX, padY, state, t) {
   ctx.fillText('《呼噜宝侦探》第 1 话', lx + 26, top + 19);
   ctx.fillStyle = COLORS.muted;
   ctx.font = '11px sans-serif';
-  ctx.fillText('点角色打招呼 · 屁屁脸侦探登场！', lx + 26, top + 39);
+  ctx.fillText('点角色打招呼 · 呼噜宝侦探登场！', lx + 26, top + 39);
 
   drawButton(ctx, hitBoxes, 'start_ep01', lx + 16, top + innerH - 50, Math.min(168, leftW - 32), 40, '开始破案', COLORS.amber, COLORS.text, 15);
   if (leftW > 320) {

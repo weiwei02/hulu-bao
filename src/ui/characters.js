@@ -9,7 +9,7 @@ const OUTFIT_MAP = {
 };
 
 /**
- * 屁屁脸侦探（呼噜宝）：标志性桃子/屁屁轮廓头部 + 格纹猎鹿帽 + 芥末黄衬衫 + 放大镜
+ * 呼噜宝侦探：Q 版圆脸小侦探 + 格纹猎鹿帽 + 小卷胡子 + 芥末黄衬衫 + 放大镜
  */
 function drawPupuDetective(ctx, cx, cy, s, time = 0) {
   const bob = Math.sin(time * 3.2) * s * 0.04;
@@ -31,7 +31,7 @@ function drawPupuDetective(ctx, cx, cy, s, time = 0) {
   ctx.closePath();
   ctx.fill();
 
-  // 标志性桃子/屁屁轮廓脸（双瓣圆弧）
+  // Q 版圆润脸型轮廓
   ctx.fillStyle = COLORS.peach;
   ctx.strokeStyle = COLORS.outline;
   ctx.lineWidth = 2.6;
@@ -43,7 +43,7 @@ function drawPupuDetective(ctx, cx, cy, s, time = 0) {
   ctx.fill();
   ctx.stroke();
 
-  // 桃子中线浅槽（一眼认出屁屁脸！）
+  // 面部高光过渡细节
   ctx.beginPath();
   ctx.moveTo(0, -s * 0.28);
   ctx.quadraticCurveTo(s * 0.02, -s * 0.05, 0, s * 0.04);

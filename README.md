@@ -81,15 +81,58 @@ hulu-bao/
 └── LICENSE                      # MIT License
 ```
 
-## 快速开始
+## 快速开始与部署指南
 
-### 环境要求
+本仓库开箱即用：**无需配置任何云端密钥**，默认即可使用仓库自带的原创开源主角立绘本地运行。
+
+### 1. 环境要求
 
 - **Cocos Creator 3.8.3**（macOS 默认路径：`/Applications/Cocos/Creator/3.8.3/CocosCreator.app`）
-- **Node.js 18+**（用于类型检查与校验脚本）
-- **微信开发者工具**（用于预览与真机调试）
+- **Node.js 18+**（用于 TypeScript 类型检查与关卡校验脚本）
+- **微信开发者工具**（用于小游戏导入、模拟预览与真机调试）
+- *（可选）* **Python 3 + `uv`**（仅在需要将远端场景/音频或自定义角色立绘上传到腾讯云 COS 时需要）
 
-### 常用命令
+### 2. 克隆仓库并初始化本地配置（必须）
+
+```bash
+git clone https://github.com/weiwei02/hulu-bao.git
+cd hulu-bao
+
+# 复制本地资源源配置文件（该文件已被 .gitignore 排除，不会提交到仓库）
+cp assets/scripts/config/cos.config.example.ts assets/scripts/config/cos.config.local.ts
+```
+
+> **为什么需要这一步？** 代码通过 `assets/scripts/config/cos.config.local.ts` 决定角色立绘来源，避免任何私有 Bucket 或个人配置被误提交。
+
+`cos.config.local.ts` 默认采用纯本地开源模式：
+
+```ts
+export const COS_CONFIG: CosRemoteConfig = {
+    protocol: 'https',
+    bucket: 'your-bucket-1250000000',
+    region: 'ap-chongqing',
+    domainSuffix: 'myqcloud.com',
+    prefix: 'your-prefix',
+    version: 'v5',
+    // 全局默认：'local' 使用仓库自带开源立绘；'cos' 优先从 COS 按需拉取（失败自动回退本地）
+    characterSource: 'local',
+    // 可选：按角色单独指定来源（优先级高于 characterSource）
+    characterSources: {
+        // char_pupu: 'local',
+        // char_brown: 'local',
+        // char_baker: 'local',
+        // char_apprentice: 'local',
+        // char_police: 'local',
+        // char_thief: 'local',
+        // npc_fox: 'cos',
+    },
+    customCharacterPath: 'characters_custom',
+    heroDisplayName: '呼噜宝侦探',
+    sidekickDisplayName: '橡果小熊',
+};
+```
+
+### 3. 本地校验与构建微信小游戏
 
 ```bash
 # TypeScript 类型检查
@@ -98,19 +141,60 @@ npm run typecheck
 # 迷宫连通性与合法性校验
 npm run validate:mazes
 
-# 使用 Cocos Creator 3.8.3 构建微信小游戏产物至 build/wechatgame
+# 引擎核心逻辑自动化测试
+node scripts/playtest-engine.mjs
+
+# 使用 Cocos Creator 3.8.3 命令行构建微信小游戏产物至 build/wechatgame
 bash scripts/build-wechat.sh
 ```
 
-### 打开与调试
+> **提示**：Cocos Creator CLI 构建成功时可能返回退出码 **`36`**（非 `0`），`scripts/build-wechat.sh` 已将其视为成功。你也可以直接用 **Cocos Creator 3.8.3** 打开仓库根目录 `hulu-bao/`，在「项目 → 构建发布」中选择 **微信小游戏** 执行图形化构建。
 
-1. 使用 **Cocos Creator 3.8.3** 打开仓库根目录 `hulu-bao/`。
-2. 构建完成后，用 **微信开发者工具** 导入 `build/wechatgame`。
-3. 如需填入个人微信小游戏 AppID，请仅写在已加入 `.gitignore` 的本地覆盖文件 `project.private.config.json` 中，切勿提交到仓库。
+### 4. 导入微信开发者工具 & 真机预览
+
+1. 打开 **微信开发者工具** →「导入项目」。
+2. 目录选择构建产物路径 **`build/wechatgame`**。
+3. 使用测试号可直接保持 `project.config.json` 中的 `"appid": "touristappid"` 进行模拟器预览。
+4. 如需使用自己的正式小游戏 AppID 进行真机预览或上传审核，请**仅写在已被 `.gitignore` 排除的 `project.private.config.json`** 中，切勿修改并提交 `project.config.json`。
+
+### 5. （可选）部署远端资源与自定义角色到腾讯云 COS
+
+如果希望进一步瘦身包体（按需加载 `remote_bundles/` 中的场景底图、音频、配角立绘），或将你自己的自定义主角立绘覆盖默认开源形象：
+
+1. 在本地仓库外创建凭证文件 `~/.config/hulu-bao/cos.env`（切勿放入仓库）：
+
+   ```bash
+   COS_SECRET_ID=your_secret_id
+   COS_SECRET_KEY=your_secret_key
+   COS_BUCKET=your-bucket-1250000000
+   COS_REGION=ap-chongqing
+   COS_PREFIX=your-prefix
+   ```
+
+2. 按需上传资源（脚本自动读取 `~/.config/hulu-bao/cos.env`，无需全局安装依赖）：
+
+   ```bash
+   # 上传场景、UI 底图与音频
+   uv run --with cos-python-sdk-v5 python3 scripts/upload_stage_scenes_cos.py
+   uv run --with cos-python-sdk-v5 python3 scripts/upload_ui_and_npcs_cos.py
+
+   # 如需上传自定义主角立绘，先将 PNG 放入已忽略的 remote_bundles/characters_custom/，再执行：
+   uv run --with cos-python-sdk-v5 python3 scripts/upload_custom_cast_cos.py
+   ```
+
+3. 将 `assets/scripts/config/cos.config.local.ts` 中的 `bucket` / `region` / `prefix` 改为你的 COS 配置，并将需要切换的角色（或全局 `characterSource`）设为 `'cos'`。未配置或网络加载失败时，客户端会自动回退到本地默认开源立绘。
+
+### 6. 常见问题（FAQ）
+
+- **报错找不到 `cos.config.local.ts`？** 请先执行 `cp assets/scripts/config/cos.config.example.ts assets/scripts/config/cos.config.local.ts`。
+- **`bash scripts/build-wechat.sh` 结束时看到 Cocos 返回 `36`？** 这是 Cocos Creator 3.8.3 CLI 正常构建完成的退出码，检查 `build/wechatgame/` 是否生成即可。
+- **运行上传脚本提示 `No module named 'qcloud_cos'`？** 使用 `uv run --with cos-python-sdk-v5 python3 scripts/upload_*.py` 即可自动隔离安装依赖。
+- **没有腾讯云 COS 账号也能玩吗？** 可以。保持 `characterSource: 'local'`，游戏会自动使用仓库内置的 6 位原创开源主角立绘与本地回退逻辑。
 
 ## 重要文档
 
 - **开发与验收红线**：[AGENTS.md](AGENTS.md)
+- **产品与玩法设计总览**：[docs/index.html](docs/index.html)
 - **前 60 话设计总纲**：[docs/60_EPISODES_DESIGN_BIBLE.md](docs/60_EPISODES_DESIGN_BIBLE.md)
 - **图文一致性审计报告**：[docs/qa_audit_report.md](docs/qa_audit_report.md)
 - **剧本总索引（已完稿 `EP01`–`EP90`）**：[docs/stories/README_INDEX.md](docs/stories/README_INDEX.md)
@@ -128,7 +212,7 @@ bash scripts/build-wechat.sh
 ## 安全与隐私规范
 
 - `project.config.json` 中必须保持 `"appid": "touristappid"`，**严禁提交真实微信 AppID、COS 密钥或任何私有凭证**。
-- 所有私有配置与本地缓存（如 `project.private.config.json`、`.env*`、`.cos_upload_cache.json`）均已在 `.gitignore` 中排除。
+- 所有私有配置与本地缓存（如 `cos.config.local.ts`、`project.private.config.json`、`.env*`、`.cos_upload_cache.json`、`remote_bundles/characters_custom/`）均已在 `.gitignore` 中排除。
 
 ## 开源协议
 
