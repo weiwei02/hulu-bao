@@ -1,7 +1,7 @@
 /**
  * 呼噜宝 Cocos Creator 3.8.3 漫画场景与透明角色立绘清单（统一小熊布朗 + 用户版呼噜宝）
  */
-export type ComicSceneKey = 'office' | 'town' | 'bakery' | 'maze';
+export type ComicSceneKey = 'office' | 'town' | 'bakery' | 'bakery_clean' | 'maze';
 export type CharacterSpriteKey =
   | 'char_pupu'
   | 'char_brown'
@@ -14,6 +14,7 @@ export const COMIC_SCENE_PATHS: Record<ComicSceneKey, string> = {
   office: 'images/office_comic/spriteFrame',
   town: 'images/town_street_comic/spriteFrame',
   bakery: 'images/bakery_scene_comic/spriteFrame',
+  bakery_clean: 'images/bakery_clean_comic/spriteFrame',
   maze: 'images/maze_chase_comic/spriteFrame',
 };
 
@@ -37,25 +38,25 @@ export interface StageActorPlacement {
 
 export const STAGE_PLACEMENTS: Record<'hub' | 'office' | 'town_explore' | 'contradiction', StageActorPlacement[]> = {
   hub: [
-    { key: 'char_apprentice', rx: 0.2, footRy: 0.83, heightRatio: 0.46, label: '见习小助手' },
-    { key: 'char_pupu', rx: 0.48, footRy: 0.85, heightRatio: 0.58, label: '呼噜宝' },
-    { key: 'char_brown', rx: 0.74, footRy: 0.84, heightRatio: 0.5, flipX: true, label: '小熊布朗' },
-    { key: 'char_thief', rx: 0.86, footRy: 0.5, heightRatio: 0.26, flipX: true, label: '怪盗 U' },
+    { key: 'char_apprentice', rx: 0.2, footRy: 0.86, heightRatio: 0.46, label: '见习小助手' },
+    { key: 'char_pupu', rx: 0.46, footRy: 0.88, heightRatio: 0.56, label: '呼噜宝' },
+    { key: 'char_brown', rx: 0.7, footRy: 0.87, heightRatio: 0.48, flipX: true, label: '小熊布朗' },
+    { key: 'char_thief', rx: 0.88, footRy: 0.86, heightRatio: 0.42, flipX: true, label: '怪盗 U' },
   ],
   office: [
-    { key: 'char_pupu', rx: 0.26, footRy: 0.82, heightRatio: 0.56, label: '呼噜宝' },
-    { key: 'char_apprentice', rx: 0.54, footRy: 0.84, heightRatio: 0.5, label: '见习小助手' },
-    { key: 'char_brown', rx: 0.8, footRy: 0.82, heightRatio: 0.5, flipX: true, label: '小熊布朗' },
+    { key: 'char_pupu', rx: 0.22, footRy: 0.88, heightRatio: 0.54, label: '呼噜宝' },
+    { key: 'char_apprentice', rx: 0.52, footRy: 0.88, heightRatio: 0.48, label: '见习小助手' },
+    { key: 'char_brown', rx: 0.82, footRy: 0.88, heightRatio: 0.48, flipX: true, label: '小熊布朗' },
   ],
   town_explore: [
-    { key: 'char_pupu', rx: 0.14, footRy: 0.82, heightRatio: 0.48, label: '呼噜宝' },
-    { key: 'char_baker', rx: 0.36, footRy: 0.81, heightRatio: 0.44, label: '面包屋老板' },
-    { key: 'char_brown', rx: 0.58, footRy: 0.81, heightRatio: 0.44, label: '小熊布朗' },
-    { key: 'char_police', rx: 0.8, footRy: 0.81, heightRatio: 0.44, flipX: true, label: '汪汪警官' },
+    { key: 'char_pupu', rx: 0.14, footRy: 0.86, heightRatio: 0.48, label: '呼噜宝' },
+    { key: 'char_baker', rx: 0.36, footRy: 0.86, heightRatio: 0.44, label: '面包屋老板' },
+    { key: 'char_brown', rx: 0.58, footRy: 0.86, heightRatio: 0.44, label: '小熊布朗' },
+    { key: 'char_police', rx: 0.8, footRy: 0.86, heightRatio: 0.44, flipX: true, label: '汪汪警官' },
   ],
   contradiction: [
-    { key: 'char_pupu', rx: 0.2, footRy: 0.78, heightRatio: 0.5, label: '呼噜宝' },
-    { key: 'char_baker', rx: 0.8, footRy: 0.78, heightRatio: 0.46, flipX: true, label: '面包屋老板' },
+    { key: 'char_pupu', rx: 0.18, footRy: 0.87, heightRatio: 0.5, label: '呼噜宝' },
+    { key: 'char_baker', rx: 0.82, footRy: 0.87, heightRatio: 0.46, flipX: true, label: '面包屋老板' },
   ],
 };
 

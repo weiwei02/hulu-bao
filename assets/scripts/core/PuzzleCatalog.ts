@@ -1,6 +1,20 @@
-// 30-Game Brain-Training Puzzle Engine for 8-12yo Students in 《呼噜宝侦探》
-// Supports difficulty Lv.1..Lv.6 scaling across all 30 games + procedural 13x11 / 15x11 / 17x13 mazes.
+// 100-Game Brain-Training Puzzle Engine for 8-12yo Students in 《呼噜宝侦探》
+// Supports difficulty Lv.1..Lv.6 scaling across all 100 games (30 core + 70 extended) + procedural 13x11 / 15x11 / 17x13 mazes.
 // Pure TypeScript (zero Cocos dependency) — runs identically in Cocos Creator 3.8.3 & Node E2E tests.
+
+import {
+  EXTENDED_PUZZLE_CATALOG,
+  isExtendedPuzzleType,
+  createExtendedPuzzle,
+  applyExtendedPuzzleAction,
+} from './puzzles/PuzzleCatalogExtended';
+import type { ExtendedPuzzleType } from './puzzles/PuzzleCatalogExtended';
+
+export {
+  EXTENDED_PUZZLE_CATALOG,
+  isExtendedPuzzleType,
+  getExtendedPuzzleMeta,
+} from './puzzles/PuzzleCatalogExtended';
 
 export type PuzzleCategory =
   | 'observation'
@@ -10,13 +24,15 @@ export type PuzzleCategory =
   | 'math'
   | 'reaction';
 
-export type PuzzleType =
+export type CorePuzzleType =
   | 'maze' | 'spot_odd' | 'shadow_match' | 'count_clues' | 'whack_thief'
   | 'memory_match' | 'simon_says' | 'flash_grid' | 'missing_item' | 'order_recall'
   | 'code_lock' | 'mini_sudoku' | 'timeline_sort' | 'pattern_seq' | 'truth_liar'
   | 'lights_out' | 'wire_circuit' | 'slide_puzzle' | 'mirror_sym' | 'path_trace'
   | 'quick_math' | 'make_target' | 'balance_scale' | 'number_sort' | 'missing_op'
   | 'color_stroop' | 'odd_category' | 'pair_match' | 'fart_timing' | 'safe_dial';
+
+export type PuzzleType = CorePuzzleType | ExtendedPuzzleType;
 
 export interface PuzzleMeta {
   type: PuzzleType;
@@ -39,7 +55,7 @@ export const PUZZLE_CATEGORIES: { id: PuzzleCategory; label: string; color: stri
   { id: 'reaction', label: '分类反应', color: '#D476A3' },
 ];
 
-export const PUZZLE_CATALOG: PuzzleMeta[] = [
+const CORE_PUZZLE_CATALOG: PuzzleMeta[] = [
   { type: 'maze', index: 1, title: '迷宫追捕机关', category: 'observation', categoryLabel: '观察专注', timeLimitSec: 75, maxMistakes: 99, ipFlavor: '呼噜宝穿过曲折暗道踩开关开铁门抓真凶', howToPlay: '先踩亮黄色开关开启铁门，限时穿过迷宫抓捕目标！' },
   { type: 'spot_odd', index: 2, title: '放大镜找不同', category: 'observation', categoryLabel: '观察专注', timeLimitSec: 36, maxMistakes: 3, ipFlavor: '呼噜宝举起放大镜排查伪造证物', howToPlay: '在高密度矢量证物阵中找出唯一不同的伪造证物！' },
   { type: 'shadow_match', index: 3, title: '月光黑影配对', category: 'observation', categoryLabel: '观察专注', timeLimitSec: 36, maxMistakes: 3, ipFlavor: '嫌疑人在月光下留下了旋转剪影', howToPlay: '观察旋转后的黑色轮廓，选出完全匹配的证物！' },
@@ -75,6 +91,11 @@ export const PUZZLE_CATALOG: PuzzleMeta[] = [
   { type: 'pair_match', index: 28, title: '侦探道具连连看', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 42, maxMistakes: 3, ipFlavor: '为呼噜宝与小熊布朗快速配齐办案装备', howToPlay: '先点左侧道具，再点右侧对应功能，配齐全部 4 组！' },
   { type: 'fart_timing', index: 29, title: '噗噗绝技抓拍', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 28, maxMistakes: 3, ipFlavor: '呼噜宝招牌「噗噗」绝技精准蓄力释放', howToPlay: '等高速摆动指针滑进绿色完美区时按下「噗噗释放」！' },
   { type: 'safe_dial', index: 30, title: '齿轮转盘校准', category: 'reaction', categoryLabel: '分类反应', timeLimitSec: 40, maxMistakes: 3, ipFlavor: '将防盗齿轮转盘拧到精确刻度锁定真凶', howToPlay: '用左转/右转按钮把指针精准拨到绿色目标刻度并锁定！' },
+];
+
+export const PUZZLE_CATALOG: PuzzleMeta[] = [
+  ...CORE_PUZZLE_CATALOG,
+  ...EXTENDED_PUZZLE_CATALOG,
 ];
 
 export const EPISODE_PUZZLE_POOLS: Record<number, PuzzleType[]> = {
@@ -302,19 +323,55 @@ function makeRng(seed: number, salt = 0): () => number {
 // ============================================================
 // Scaled Round Builders (8-12yo Difficulty Lv.1 -> Lv.6)
 // ============================================================
+export type SpotOddVariant = 'missing_detail' | 'mirror' | 'rotate' | 'tint' | 'scale';
+
 function buildSpotOddRound(rng: () => number, diff: number): any {
   const cols = diff >= 3 ? 5 : 4;
   const rows = diff >= 5 ? 5 : 4;
   const total = cols * rows;
-  const icons = shuffleWithRng(ALL_ICONS, rng);
-  const baseIcon = icons[0];
-  const oddIcon = icons[1];
+  const baseIcon = shuffleWithRng(ALL_ICONS, rng)[0];
   const oddIndex = randInt(rng, 0, total - 1);
+
+  const asymmetricIcons = new Set<ClueIconId>(['key', 'magnifier', 'carrot']);
+  const pool: SpotOddVariant[] = asymmetricIcons.has(baseIcon)
+    ? ['missing_detail', 'mirror', 'rotate', 'tint', 'scale']
+    : ['missing_detail', 'rotate', 'tint', 'scale'];
+  const oddVariant: SpotOddVariant =
+    diff <= 2
+      ? pool[randInt(rng, 0, Math.min(2, pool.length - 1))]
+      : pool[randInt(rng, 0, pool.length - 1)];
+
+  const oddAngle = (rng() < 0.5 ? 1 : -1) * (diff >= 5 ? 12 : diff >= 3 ? 16 : 22);
+  const oddScale = diff >= 4 ? 0.87 : 0.82;
+  const oddTintShift = diff >= 5 ? 24 : diff >= 3 ? 32 : 42;
+
+  const variantLabels: Record<SpotOddVariant, string> = {
+    missing_detail: '少了一个小细节',
+    mirror: '方向镜像翻转了',
+    rotate: '角度微微歪了',
+    tint: '颜色深浅略微不同',
+    scale: '大小略微不同',
+  };
+
   const cells = Array.from({ length: total }, (_, i) => ({
-    icon: i === oddIndex ? oddIcon : baseIcon,
+    icon: baseIcon,
     odd: i === oddIndex,
+    variant: i === oddIndex ? oddVariant : undefined,
+    angle: i === oddIndex && oddVariant === 'rotate' ? oddAngle : 0,
+    scale: i === oddIndex && oddVariant === 'scale' ? oddScale : 1,
+    tintShift: i === oddIndex && oddVariant === 'tint' ? oddTintShift : 0,
   }));
-  return { cols, rows, baseIcon, oddIcon, oddIndex, cells };
+
+  return {
+    cols,
+    rows,
+    baseIcon,
+    oddIcon: baseIcon,
+    oddIndex,
+    oddVariant,
+    variantLabel: variantLabels[oddVariant],
+    cells,
+  };
 }
 
 function buildShadowMatchRound(rng: () => number, diff: number): any {
@@ -653,6 +710,9 @@ export function createPuzzle(type: PuzzleType, seed: number, difficulty = 1): Pu
   const diff = Math.max(1, Math.min(6, Math.round(difficulty)));
   const meta = getPuzzleMeta(type);
   const rng = makeRng(seed, meta.index * 13 + diff * 7);
+  if (isExtendedPuzzleType(type)) {
+    return createExtendedPuzzle(type, seed, diff, rng);
+  }
   // Tighten timer slightly at higher difficulties (while staying fair for larger mazes)
   const scaledTime =
     meta.timeLimitSec === 0
@@ -1013,6 +1073,9 @@ export function applyPuzzleAction(p: PuzzleInstance, action: PuzzleAction): Puzz
     return { ok: true, scoreDelta: 0, message: '记忆完毕，请作答！', changed: true };
   }
   if (p.phase === 'memorize') return { ok: false, scoreDelta: 0, message: '请先记住图案，或点「记住了，开始」', changed: false };
+  if (isExtendedPuzzleType(p.type)) {
+    return applyExtendedPuzzleAction(p, action, advanceRoundOrWin, recordMistake);
+  }
 
   switch (p.type) {
     case 'maze': {
@@ -1049,7 +1112,7 @@ export function applyPuzzleAction(p: PuzzleInstance, action: PuzzleAction): Puzz
     case 'spot_odd':
       return (action.index ?? -1) === p.data.oddIndex
         ? advanceRoundOrWin(p, 10, (rng) => buildSpotOddRound(rng, p.difficulty))
-        : recordMistake(p, 10, '这个是正常证物，再仔细看！');
+        : recordMistake(p, 10, `不是这个哦！提示：差异是「${p.data.variantLabel || '细微变化'}」，再仔细比对！`);
 
     case 'shadow_match':
     case 'count_clues':

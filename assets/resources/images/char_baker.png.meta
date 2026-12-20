@@ -1,7 +1,7 @@
 {
   "ver": "1.0.27",
   "importer": "image",
-  "imported": false,
+  "imported": true,
   "uuid": "45ca496c-dc78-48fb-95e2-d34864ad006a",
   "files": [
     ".json",
@@ -31,11 +31,104 @@
         ".json"
       ],
       "subMetas": {}
+    },
+    "f9941": {
+      "importer": "sprite-frame",
+      "uuid": "45ca496c-dc78-48fb-95e2-d34864ad006a@f9941",
+      "displayName": "char_baker",
+      "id": "f9941",
+      "name": "spriteFrame",
+      "userData": {
+        "trimType": "auto",
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": 2.5,
+        "offsetY": 5.5,
+        "trimX": 85,
+        "trimY": 0,
+        "width": 190,
+        "height": 349,
+        "rawWidth": 355,
+        "rawHeight": 360,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [
+            -95,
+            -174.5,
+            0,
+            95,
+            -174.5,
+            0,
+            -95,
+            174.5,
+            0,
+            95,
+            174.5,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            85,
+            360,
+            275,
+            360,
+            85,
+            11,
+            275,
+            11
+          ],
+          "nuv": [
+            0.23943661971830985,
+            0.030555555555555555,
+            0.7746478873239436,
+            0.030555555555555555,
+            0.23943661971830985,
+            1,
+            0.7746478873239436,
+            1
+          ],
+          "minPos": [
+            -95,
+            -174.5,
+            0
+          ],
+          "maxPos": [
+            95,
+            174.5,
+            0
+          ]
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "45ca496c-dc78-48fb-95e2-d34864ad006a@6c48a",
+        "atlasUuid": ""
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
     }
   },
   "userData": {
     "hasAlpha": true,
     "type": "sprite-frame",
-    "fixAlphaTransparencyArtifacts": false
+    "fixAlphaTransparencyArtifacts": false,
+    "redirect": "45ca496c-dc78-48fb-95e2-d34864ad006a@6c48a"
   }
 }

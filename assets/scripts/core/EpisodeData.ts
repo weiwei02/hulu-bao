@@ -1,5 +1,9 @@
 import type { ComicSceneKey, CharacterSpriteKey } from './ComicAssets';
 import type { PuzzleType } from './PuzzleCatalog';
+import { EXTENDED_SEASONS } from './episodes/ExtendedSeasons';
+import { buildExtendedEpisodes } from './episodes/EpisodeBuilder';
+import { BLUEPRINTS_S07_S18 } from './episodes/EpisodesS07S18';
+import { BLUEPRINTS_S19_S30 } from './episodes/EpisodesS19S30';
 
 export interface EpisodeDialogueBeat {
   speaker: string;
@@ -15,6 +19,8 @@ export interface EpisodeNpcTestimony {
   role: string;
   badgeColor: string;
   quote: string;
+  followUp?: string;
+  isBystander?: boolean;
 }
 
 export interface ClueHitbox {
@@ -74,6 +80,22 @@ export interface SeasonInfo {
   desc: string;
 }
 
+export interface EpisodeEliminationStep {
+  prompt: string;
+  targetSuspectId: string;
+  successFeedback: string;
+  wrongHint: string;
+}
+
+export type MissionArchetype =
+  | 'STD_CASE'
+  | 'TOWN_HUNT'
+  | 'DUAL_TIMELINE'
+  | 'HIDDEN_BOOK'
+  | 'STEALTH_TRAIL'
+  | 'RELAY_CHAIN'
+  | 'LAB_VERIFY';
+
 export interface EpisodeDef {
   id: number;
   season: number;
@@ -92,10 +114,13 @@ export interface EpisodeDef {
   culpritName: string;
   culpritKey: CharacterSpriteKey;
   deduction: EpisodeDeduction;
+  neutralInvestigation?: boolean;
+  eliminationSteps?: EpisodeEliminationStep[];
   continuityTease: string;
   contraRounds: EpisodeContraRound[];
   puzzleType: PuzzleType;
   puzzleTitle: string;
+  missionArchetype?: MissionArchetype;
 }
 
 export const SEASONS: SeasonInfo[] = [
@@ -134,35 +159,53 @@ export const SEASONS: SeasonInfo[] = [
     "name": "第 6 季 · 怪盗 U 终极连环篇",
     "tier": 6,
     "desc": "大师推理：5–6名嫌疑人 + 全季伏笔回收 + 终极连环高难益智挑战"
-  }
+  },
+  ...EXTENDED_SEASONS
 ];
 
 export const EPISODES: EpisodeDef[] = [
+
   {
     "id": 1,
     "season": 1,
     "difficulty": 1,
-    "title": "第 1 话 · 胡萝卜面包屋失窃案",
-    "shortTitle": "第 1 话 · 胡萝卜面包屋失窃",
+    "title": "第 1 话 · 胡萝卜面包屋的五分钟失窃案",
+    "shortTitle": "第 1 话 · 面包屋五分钟失窃",
     "location": "胡萝卜面包屋",
-    "hook": "刚出炉的招牌紫薯派离奇消失，连同案发现场留下神秘预告卡！",
+    "hook": "镇长七十大寿的招牌紫薯派在 6:10–6:15 凭空消失，木地板上留下一整串宽大的白色面粉爪印！",
     "mainScene": "bakery",
     "investigateScene": "bakery",
+    "neutralInvestigation": true,
     "introBeats": [
       {
-        "speaker": "小熊布朗",
-        "key": "char_brown",
-        "text": "呼噜宝，第 1 话新委托来啦！地点在「胡萝卜面包屋」：刚出炉的招牌紫薯派离奇消失，连同案发现场留下神秘预告卡！"
+        "speaker": "呼噜宝侦探",
+        "key": "char_pupu",
+        "text": "清晨 6:28 的热红茶配黄金红薯派，真是美好的早晨——不过，好像有紧急委托找上门了！"
+      },
+      {
+        "speaker": "斗牛犬老板",
+        "key": "char_baker",
+        "text": "呼噜宝侦探快帮帮我！我为镇长七十大寿烤的招牌紫薯派，在 6:10 到 6:15 这五分钟里凭空不见了！"
       },
       {
         "speaker": "汪汪警官",
         "key": "char_police",
-        "text": "在场相关人员共有 4 位：斗牛犬老板、见习助手豆豆、垂耳兔甜点师、怪盗 U。必须逐一询问全部人的口供再下结论！"
+        "text": "这案子一目了然！木地板上印着一整串宽大的白色面粉大爪印，八成是哪只贪吃的大毛球溜进来叼走了！"
+      },
+      {
+        "speaker": "斗牛犬老板",
+        "key": "char_baker",
+        "text": "可台面上的玻璃罩还好好摆在那里没摔碎呀！6:10 电话铃响我进后屋接了五分钟电话，6:15 出来派就没了！"
+      },
+      {
+        "speaker": "小熊布朗",
+        "key": "char_brown",
+        "text": "嗯~呼噜呼噜，案发前后有四位嫌疑人都在面包屋附近活动，还有一位早起送货的企鹅邮差。"
       },
       {
         "speaker": "呼噜宝侦探",
         "key": "char_pupu",
-        "text": "嗯~呼噜呼噜，感觉有可疑的气味！先问清全员不在场证明，再进现场排查物证与干扰项！"
+        "text": "先别急着下结论！我们逐一找所有人面对面聊清楚，再去仔细勘查面包屋里的每一个角落！"
       }
     ],
     "testimonies": [
@@ -171,465 +214,694 @@ export const EPISODES: EpisodeDef[] = [
         "npcKey": "char_baker",
         "spriteKey": "char_baker",
         "speaker": "斗牛犬老板",
-        "role": "胡萝卜面包屋店主",
-        "badgeColor": "#C87D44",
-        "quote": "我可以作证！我没碰过现场物品，但我隐约注意到了和「紫色披风勾丝」有关的异常动静！"
+        "role": "面包屋店主",
+        "badgeColor": "#E67E22",
+        "quote": "6:10 我刚把热腾腾的紫薯派装进白瓷盘、盖上大玻璃罩，后屋电话就响了，对方一直放音乐不说话。",
+        "followUp": "我 6:15 挂断电话冲回前厅时，紫薯派已经没了！地板上那个面粉袋是我昨晚搬货时不小心弄倒的，早上一直没来得及扫。"
       },
       {
         "id": "ep1_t2",
         "npcKey": "char_apprentice",
         "spriteKey": "char_apprentice",
         "speaker": "见习助手豆豆",
-        "role": "摄影小记者",
-        "badgeColor": "#5CA86E",
-        "quote": "请仔细查查现场吧！我当时有确凿不在场证明，绝不是我干的，留意「扯断的蓝丝带」的痕迹！"
+        "role": "校园摄影记者",
+        "badgeColor": "#3498DB",
+        "quote": "我 6:05 确实在面包屋外面拍过橱窗照片，但我 6:08 就往校车站跑了，根本没进屋！",
+        "followUp": "不信你看我的相机回放：6:12 整我在 500 米外的校车站拍了三张早班校车连拍，带时间水印呢！"
       },
       {
         "id": "ep1_t3",
         "npcKey": "npc_rabbit",
-        "spriteKey": "char_apprentice",
+        "spriteKey": "char_brown",
         "speaker": "垂耳兔甜点师",
-        "role": "糖果工坊主厨",
-        "badgeColor": "#E88AA8",
-        "quote": "我全程都能互相作证！真正说谎的人肯定隐瞒了自己接触过「胡萝卜面包屋」的事实！"
+        "role": "隔壁糖果工坊主厨",
+        "badgeColor": "#2ECC71",
+        "quote": "虽然上周甜点大赛我只输给老板一分，但我今天 6:02 给老板送完一罐糖粉后就离开面包屋了！",
+        "followUp": "6:10 到 6:14 我一直在街角帮企鹅邮差搬运三大箱糖粉，他手里的签收单上有时间，可以替我作证！"
       },
       {
         "id": "ep1_t4",
+        "npcKey": "npc_postman",
+        "spriteKey": "char_police",
+        "speaker": "企鹅邮差",
+        "role": "小镇快递员",
+        "badgeColor": "#16A085",
+        "quote": "我能作证！6:10 到 6:14 垂耳兔甜点师全程都在街角帮我搬糖粉，签收单时间戳是 6:12。",
+        "followUp": "另外我 6:08 路过面包屋门口时，看到一位戴礼帽、穿披风的绅士在门外张望；6:15 经过时又看见斗牛犬老板正从后屋急匆匆跑出来！"
+      },
+      {
+        "id": "ep1_t5",
         "npcKey": "char_thief",
         "spriteKey": "char_thief",
         "speaker": "怪盗 U",
-        "role": "神秘怪盗",
-        "badgeColor": "#6B42A8",
-        "quote": "我整晚都在屋顶吹风，连面包屋的展示柜台都没靠近过！（我发誓自己有不在场证明！）"
+        "role": "神秘绅士魔术师",
+        "badgeColor": "#8E44AD",
+        "quote": "哎呀，大侦探怀疑我？我 6:08 只是路过闻一闻烤面包的香味，6:10 到 6:15 我一直独自在街上散步呢。",
+        "followUp": "至于谁拿走了紫薯派，木地板上不是印着一大串动物爪印吗？肯定是哪只大毛球自己扑上台面叼走的吧！"
       }
     ],
     "clues": [
       {
-        "id": "ep1_c1",
-        "label": "紫色披风勾丝",
-        "note": "柜台木刺上挂着一根深紫色丝绒线头，和怪盗 U 披风材质完全一致。",
-        "hint": "检查柜台边缘突出的木刺。",
+        "id": "ep1_c4",
+        "label": "木地板上的宽大面粉爪印",
+        "note": "木地板上印着一整串从面粉袋延伸出来的宽大白色爪印，但撒满白色面粉的木台面上却一个爪印都没有！说明根本没有动物扑上台面，地板爪印很可能是人为踩面粉伪装的。",
+        "hint": "仔细看看木地板下方的白色大爪印，再对比台面上撒着面粉的地方有没有爪印。",
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
-            "r": 0.085
+            "rx": 0.06,
+            "ry": 0.92,
+            "r": 0.068
           },
           {
-            "rx": 0.13,
+            "rx": 0.15,
+            "ry": 0.91,
+            "r": 0.068
+          },
+          {
+            "rx": 0.24,
+            "ry": 0.89,
+            "r": 0.068
+          },
+          {
+            "rx": 0.33,
             "ry": 0.9,
-            "r": 0.08
+            "r": 0.068
+          }
+        ]
+      },
+      {
+        "id": "ep1_c1",
+        "label": "完好歪倒的玻璃甜品罩与空盘",
+        "note": "台面左侧带底座的玻璃甜品罩完好正立着，旁边的另一只玻璃罩与圆盖分离、完好地侧翻在桌上，没有一丝碎裂，白瓷盘里只剩碎屑。如果是动物扑上来抢食，沉重的玻璃罩早就摔碎在地上，说明是有人用双手稳稳掀开的！",
+        "hint": "看看木台面中央歪倒的透明玻璃甜品罩和旁边的空瓷盘。",
+        "isDistractor": false,
+        "hitboxes": [
+          {
+            "rx": 0.4,
+            "ry": 0.4,
+            "r": 0.078
+          },
+          {
+            "rx": 0.49,
+            "ry": 0.44,
+            "r": 0.082
+          },
+          {
+            "rx": 0.65,
+            "ry": 0.52,
+            "r": 0.058
           }
         ]
       },
       {
         "id": "ep1_c2",
-        "label": "扯断的蓝丝带",
-        "note": "展示台旁掉落被利落扯断的蓝丝带，切口还沾着白色手套纤维。",
-        "hint": "留意柜台左侧垂落的蓝色丝带。",
+        "label": "沾着湿润紫薯泥的木勺",
+        "note": "空瓷盘旁边躺着一把木勺，勺头和台面上沾着一滩还没风干的湿润紫薯泥。紫薯派 6:10 刚烤好，说明窃贼就是在 6:10–6:15 之间现挖品尝后才搬走了整块派！",
+        "hint": "看看台面中间空瓷盘左侧那摊紫色糊状物和木勺。",
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
-            "r": 0.085
-          },
-          {
-            "rx": 0.31,
-            "ry": 0.68,
-            "r": 0.08
+            "rx": 0.555,
+            "ry": 0.51,
+            "r": 0.058
           }
         ]
       },
       {
         "id": "ep1_c3",
-        "label": "紫薯泥木勺",
-        "note": "空盘子旁留着沾满新鲜紫薯泥的木勺，勺柄有礼帽徽章压痕。",
-        "hint": "看看柜台中央空盘子旁边。",
+        "label": "倒地的粗布面粉袋",
+        "note": "地板左侧倒着一袋粗布面粉，袋口撒出一摊白面粉，地板上那串宽大爪印正是从这摊面粉边延伸出去的。老板说昨晚不小心碰倒后还没来得及清扫。",
+        "hint": "看看画面左下方倒在木地板上的粗布面粉袋。",
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.56,
-            "ry": 0.61,
+            "rx": 0.2,
+            "ry": 0.71,
             "r": 0.085
-          },
-          {
-            "rx": 0.64,
-            "ry": 0.61,
-            "r": 0.08
           }
         ]
       },
       {
         "id": "ep1_d1",
-        "label": "打翻的面粉袋",
-        "note": "【干扰项】这是老板早上揉面时不慎碰倒的，和夜间失窃没有直接关系。",
-        "hint": "面粉袋只是早晨烘焙留下的干扰项。",
+        "label": "台面左侧垂落的蓝丝带与小藤篮",
+        "note": "木台面左端有一只倒下的小藤篮，一条蓝色宽丝带从篮边自然垂落到地板上，丝带干净完整，没有被剪断或撕破的痕迹。",
+        "hint": "看看木台面最左侧倒下的小藤篮和垂下来的蓝色丝带。",
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
+            "rx": 0.32,
             "ry": 0.44,
-            "r": 0.085
+            "r": 0.075
+          },
+          {
+            "rx": 0.3,
+            "ry": 0.6,
+            "r": 0.075
+          }
+        ]
+      },
+      {
+        "id": "ep1_d2",
+        "label": "右侧完好的空玻璃罩",
+        "note": "台面右侧一只空的玻璃罩完好无损地直接扣在木台面上，没有底座，里面也没有面包或食物残渣。",
+        "hint": "看看台面右侧稳稳扣在木桌上的那只空玻璃罩。",
+        "isDistractor": true,
+        "hitboxes": [
+          {
+            "rx": 0.75,
+            "ry": 0.51,
+            "r": 0.072
           }
         ]
       }
     ],
     "suspects": [
       {
-        "id": "char_baker",
-        "key": "char_baker",
-        "name": "斗牛犬老板",
-        "role": "胡萝卜面包屋店主",
-        "badgeColor": "#C87D44",
-        "trait": "烘焙高手、围裙常沾面粉、极其珍惜招牌红薯派",
+        "id": "char_thief",
+        "key": "char_thief",
+        "name": "怪盗 U",
+        "role": "神秘绅士魔术师",
+        "badgeColor": "#8E44AD",
+        "trait": "6:08 曾出现在面包屋门外；6:10–6:15 独自行动无旁证",
+        "isCulprit": true,
+        "exoneration": ""
+      },
+      {
+        "id": "npc_rabbit",
+        "key": "char_brown",
+        "name": "垂耳兔甜点师",
+        "role": "隔壁糖果工坊主厨",
+        "badgeColor": "#2ECC71",
+        "trait": "6:02 来送过糖粉；6:10–6:14 在街角帮邮差搬糖粉",
         "isCulprit": false,
-        "exoneration": "斗牛犬老板案发时段有确凿不在场证明，身上也没有「紫色披风勾丝」或「扯断的蓝丝带」的相关痕迹。"
+        "exoneration": "企鹅邮差的 6:12 签收单证明她 6:10–6:14 一直在街角搬糖粉，不可能在 6:10–6:15 偷走紫薯派！"
       },
       {
         "id": "char_apprentice",
         "key": "char_apprentice",
         "name": "见习助手豆豆",
-        "role": "摄影小记者",
-        "badgeColor": "#5CA86E",
-        "trait": "背着小相机四处抓拍、偶尔粗心弄乱现场",
+        "role": "校园摄影记者",
+        "badgeColor": "#3498DB",
+        "trait": "6:05 在门外拍橱窗；6:12 在 500 米外校车站连拍",
         "isCulprit": false,
-        "exoneration": "见习助手豆豆的证言与其他证人完全吻合，已被物证「紫色披风勾丝」和「扯断的蓝丝带」逻辑排除。"
+        "exoneration": "豆豆相机里 6:12 在 500 米外校车站的时间戳照片证明他案发时根本不在面包屋！"
       },
       {
-        "id": "npc_rabbit",
-        "key": "char_apprentice",
-        "name": "垂耳兔甜点师",
-        "role": "糖果工坊主厨",
-        "badgeColor": "#E88AA8",
-        "trait": "擅长裱花与水果塔、随身带草莓香精小瓶",
+        "id": "char_baker",
+        "key": "char_baker",
+        "name": "斗牛犬老板",
+        "role": "面包屋店主",
+        "badgeColor": "#E67E22",
+        "trait": "6:10–6:15 在后屋接神秘电话，6:15 被邮差看到从后屋跑出",
         "isCulprit": false,
-        "exoneration": "垂耳兔甜点师的时间线已由现场记录与目击者交叉核实，且与关键物证「紫色披风勾丝」完全无关。"
-      },
-      {
-        "id": "char_thief",
-        "key": "char_thief",
-        "name": "怪盗 U",
-        "role": "神秘怪盗",
-        "badgeColor": "#6B42A8",
-        "trait": "戴礼帽穿紫披风、擅长变装与预告函、总爱炫耀技巧",
-        "isCulprit": true,
-        "exoneration": ""
+        "exoneration": "企鹅邮差 6:15 亲眼见他从后屋跑回前厅，且他毫无理由偷走自己为镇长烤的招牌紫薯派！"
       }
     ],
     "culpritId": "char_thief",
     "culpritName": "怪盗 U",
     "culpritKey": "char_thief",
+    "eliminationSteps": [
+      {
+        "prompt": "【排除步骤 1/3 · 邮差时间证言】沾着湿润紫薯泥的木勺锁定案发时间在 6:10–6:15。哪位嫌疑人有企鹅邮差 6:12 签收单作证，全程在街角搬糖粉？点击排除！",
+        "targetSuspectId": "npc_rabbit",
+        "successFeedback": "排除正确！企鹅邮差证实垂耳兔甜点师 6:10–6:14 一直在街角搬糖粉，拥有完美不在场证明！",
+        "wrongHint": "再核对一下企鹅邮差的证言，6:10–6:14 帮他搬糖粉的是哪位邻居？"
+      },
+      {
+        "prompt": "【排除步骤 2/3 · 校车时间戳】还有哪位嫌疑人拿出了 6:12 在 500 米外校车站拍摄的带时间水印照片，案发时根本不在现场？点击排除！",
+        "targetSuspectId": "char_apprentice",
+        "successFeedback": "排除正确！见习助手豆豆 6:12 人在 500 米外的校车站，不可能在五分钟内折返作案！",
+        "wrongHint": "想想谁随身带着相机，拍下了 6:12 校车站的连拍照片？"
+      },
+      {
+        "prompt": "【排除步骤 3/3 · 后屋目击与动机】剩下两位中，谁在 6:15 被企鹅邮差亲眼看到从后屋接完电话跑出来，且根本没有动机偷自己给镇长准备的招牌派？点击排除！",
+        "targetSuspectId": "char_baker",
+        "successFeedback": "排除完成！三位清白嫌疑人已全部排除，剩下唯一没有 6:10–6:15 不在场证明的人就在眼前——进入下一步亲自指认吧！",
+        "wrongHint": "核对企鹅邮差的追问证言：6:15 从后屋冲回前厅的店主是谁？"
+      }
+    ],
     "deduction": {
-      "question": "结合全部 4 位嫌疑人的口供与关键物证「紫色披风勾丝」「扯断的蓝丝带」「紫薯泥木勺」，哪条推理链条唯一成立？",
+      "question": "结合全员证言与现场勘查记录，逐步排除三位清白嫌疑人！",
       "options": [
         {
-          "id": "ep1_ded_ok",
-          "text": "「紫色披风勾丝」与「扯断的蓝丝带」直接戳穿了怪盗 U的不在场谎言，再结合「紫薯泥木勺」形成完整铁证链，真凶必是怪盗 U！",
+          "id": "d1",
+          "text": "通过时间线与现场物证排除三位清白嫌疑人，锁定唯一没有不在场证明的对象",
           "ok": true,
-          "feedback": "呼噜呼噜~逻辑严密！已排除干扰项并锁定怪盗 U的双重矛盾！"
+          "feedback": "推理严谨！所有不在场证明与现场物证全部闭合！"
         },
         {
-          "id": "ep1_ded_w1",
-          "text": "仅凭干扰项「打翻的面粉袋」就能断定是斗牛犬老板干的，不用核对其他人证言。",
+          "id": "d2",
+          "text": "大毛球野兽自己扑上台面撞翻玻璃罩叼走了紫薯派",
           "ok": false,
-          "feedback": "不对！「打翻的面粉袋」只是现场干扰项，且斗牛犬老板有明确不在场证明！"
-        },
-        {
-          "id": "ep1_ded_w2",
-          "text": "因为见习助手豆豆当时离现场最近，凭直觉猜就是他干的。",
-          "ok": false,
-          "feedback": "侦探绝不能靠直觉乱猜！必须用物证直接戳穿嫌疑人本人的口供谎言！"
+          "feedback": "不对！玻璃罩完好无碎裂，且台面面粉上一个爪印都没有！"
         }
       ]
     },
-    "continuityTease": "第 1 话结案！下一话预告：第 2 话《商业街匿名预告函》等待解锁！",
+    "continuityTease": "怪盗 U 被拆穿后微笑着掏出一张紫色预告函：「下一次，我会去小镇的彩虹图书馆拿走《黄金甜点食谱》！」",
     "contraRounds": [
       {
-        "lie": "怪盗 U：「我整晚都在屋顶吹风，连面包屋的展示柜台都没靠近过！」",
-        "winText": "呼噜！等等！物证「紫色披风勾丝」直接证明你在说谎：柜台木刺上挂着一根深紫色丝绒线头，和怪盗 U 披风材质完全一致。",
+        "lie": "「木地板上印着一大串动物大爪印，肯定是贪吃的大毛球自己扑上台面叼走了紫薯派！」",
+        "winText": "呼噜！不对！台面面粉上一个爪印都没有，地板上那串大爪印根本不是扑上台面的动物留下的！",
         "evidences": [
           {
-            "clueId": "ep1_c1",
-            "label": "紫色披风勾丝",
+            "clueId": "ep1_c4",
+            "label": "木地板上的宽大面粉爪印",
             "ok": true
           },
           {
-            "clueId": "ep1_c2",
-            "label": "扯断的蓝丝带",
+            "clueId": "ep1_d1",
+            "label": "左侧垂落的蓝丝带与小藤篮",
             "ok": false
           },
           {
-            "clueId": "ep1_c3",
-            "label": "紫薯泥木勺",
+            "clueId": "ep1_d2",
+            "label": "右侧完好盖着的玻璃罩",
             "ok": false
           }
         ]
       },
       {
-        "lie": "怪盗 U：「我根本不爱吃甜食，更没碰过装紫薯派的蓝丝带礼盒！」",
-        "winText": "铁证如山！「扯断的蓝丝带」彻底粉碎了你的狡辩：展示台旁掉落被利落扯断的蓝丝带，切口还沾着白色手套纤维。",
+        "lie": "「就算没跳上台面，说不定是大动物在台边一爪子把玻璃罩掀翻了呢？」",
+        "winText": "呼噜！看看台面中央！厚重的玻璃甜品罩和盖子都完好无损地斜放着，毫无碎裂——只有人用双手稳稳掀开才做得到！",
         "evidences": [
           {
             "clueId": "ep1_c1",
-            "label": "紫色披风勾丝",
-            "ok": false
-          },
-          {
-            "clueId": "ep1_c2",
-            "label": "扯断的蓝丝带",
+            "label": "完好歪倒的玻璃甜品罩与空盘",
             "ok": true
           },
           {
             "clueId": "ep1_c3",
-            "label": "紫薯泥木勺",
+            "label": "倒地的粗布面粉袋",
+            "ok": false
+          },
+          {
+            "clueId": "ep1_d2",
+            "label": "右侧完好盖着的玻璃罩",
+            "ok": false
+          }
+        ]
+      },
+      {
+        "lie": "「我 6:08 路过门外后就走了，紫薯派说不定是更早或更晚丢的，跟我无关！」",
+        "winText": "呼噜！紫薯派 6:10 刚烤好，空盘旁的木勺上还沾着未干的湿润紫薯泥！6:10–6:15 只有你没有不在场证明！",
+        "evidences": [
+          {
+            "clueId": "ep1_c2",
+            "label": "沾着湿润紫薯泥的木勺",
+            "ok": true
+          },
+          {
+            "clueId": "ep1_c3",
+            "label": "倒地的粗布面粉袋",
+            "ok": false
+          },
+          {
+            "clueId": "ep1_d1",
+            "label": "左侧垂落的蓝丝带与小藤篮",
             "ok": false
           }
         ]
       }
     ],
     "puzzleType": "maze",
-    "puzzleTitle": "迷宫追捕机关 (Lv.1)"
+    "puzzleTitle": "迷宫追捕机关"
   },
   {
     "id": 2,
     "season": 1,
     "difficulty": 1,
-    "title": "第 2 话 · 商业街匿名预告函",
-    "shortTitle": "第 2 话 · 商业街匿名预告函",
+    "title": "第 2 话 · 蓝色邮筒里的“双胞胎”预告函",
+    "shortTitle": "第 2 话 · 双胞胎预告函",
     "location": "绿叶商业街",
-    "hook": "蓝色邮筒里塞着一封歪扭字迹的「怪盗预告函」，真的是怪盗 U 写的吗？",
+    "hook": "蓝色邮筒惊现歪扭字迹的“怪盗 U 预告函”，连怪盗 U 本尊都气急败坏冲到现场喊冤！",
     "mainScene": "town",
     "investigateScene": "town",
     "introBeats": [
       {
+        "speaker": "汪汪警官",
+        "key": "char_police",
+        "text": "全镇一级戒备！9:00 企鹅邮差打开蓝色邮筒，发现怪盗 U 的最新预告函：中午十二点拿走玩具店黄金发条熊！"
+      },
+      {
         "speaker": "小熊布朗",
         "key": "char_brown",
-        "text": "呼噜宝，第 2 话新委托来啦！地点在「绿叶商业街」：蓝色邮筒里塞着一封歪扭字迹的「怪盗预告函」，真的是怪盗 U 写的吗？"
+        "text": "怪盗 U 昨天刚偷完紫薯派，今天就盯上玩具店了？！这也太嚣张了吧！"
+      },
+      {
+        "speaker": "怪盗 U",
+        "key": "char_thief",
+        "text": "胡说八道！！三块钱廉价紫马克笔、没金边水印、字母 U 像被踩扁的香蕉——谁敢冒充本大爷发这么丑的预告函？！"
       },
       {
         "speaker": "汪汪警官",
         "key": "char_police",
-        "text": "在场相关人员共有 4 位：见习助手豆豆、企鹅邮差、红狐魔术师、怪盗 U。必须逐一询问全部人的口供再下结论！"
+        "text": "怪、怪盗 U？！你居然敢自投罗网？！快举起手来！"
       },
       {
         "speaker": "呼噜宝侦探",
         "key": "char_pupu",
-        "text": "嗯~呼噜呼噜，感觉有可疑的气味！先问清全员不在场证明，再进现场排查物证与干扰项！"
+        "text": "嗯~呼噜呼噜……没有紫罗兰香水味与火漆蜡封，只有酒精油性笔味。怪盗 U 这次好像真被冤枉了！"
+      },
+      {
+        "speaker": "呼噜宝侦探",
+        "key": "char_pupu",
+        "text": "镇上出现了“冒牌怪盗”！先逐一询问商业街 5 位相关人员并深入追问，把时间线与破绽全理清楚！"
       }
     ],
     "testimonies": [
       {
         "id": "ep2_t1",
-        "npcKey": "char_apprentice",
-        "spriteKey": "char_apprentice",
-        "speaker": "见习助手豆豆",
-        "role": "摄影小记者",
-        "badgeColor": "#5CA86E",
-        "quote": "我早上一直在对街拍风景，根本没靠近过蓝色邮筒！（我发誓自己有不在场证明！）"
-      },
-      {
-        "id": "ep2_t2",
         "npcKey": "npc_penguin",
         "spriteKey": "char_police",
         "speaker": "企鹅邮差",
         "role": "小镇快递员",
-        "badgeColor": "#3B92B8",
-        "quote": "我全程都能互相作证！真正说谎的人肯定隐瞒了自己接触过「绿叶商业街」的事实！"
+        "badgeColor": "#2980B9",
+        "quote": "我 8:00 开蓝色邮筒时还是空的，9:00 再开箱底就躺着这封紫信，投信时间绝对在 8:00 到 9:00 之间！",
+        "followUp": "呜……其实 8:45 我路过面包屋嘴馋买蛋挞耽误了五分钟，9:05 才到邮筒，怕扣工资才说成 9:00 整的！"
       },
       {
-        "id": "ep2_t3",
+        "id": "ep2_t2",
         "npcKey": "npc_fox",
         "spriteKey": "char_thief",
         "speaker": "红狐魔术师",
-        "role": "街头魔术演员",
-        "badgeColor": "#D45D3A",
-        "quote": "案发前一切正常，直到有人打断秩序，我敢保证线索就藏在「相机镜头盖」和「油性马克笔渍」里！"
+        "role": "街头魔术师",
+        "badgeColor": "#D35400",
+        "quote": "8:25 到 8:55 我一直坐在对面长椅练扑克，压根没过马路！8:40 邮筒那边响了一声“咔嚓”，闪过一道绿色影子。",
+        "followUp": "我包里那支紫马克笔是写大字的 6mm 宽扁斜头笔！上周借发条熊被拒我也没报复，熊老板能作证我没离开长椅！"
+      },
+      {
+        "id": "ep2_t3",
+        "npcKey": "npc_bear",
+        "spriteKey": "char_brown",
+        "speaker": "玩具店熊老板",
+        "role": "玩具店主（关键旁证）",
+        "badgeColor": "#8D6E63",
+        "quote": "我能给红狐作证！8:25 到 8:55 我一直在擦橱窗玻璃，红狐就坐在我店正对面长椅练牌，连身都没起过！",
+        "followUp": "至于怪盗 U，他 8:15 确实在街角买过冰美式，但 8:20 就往北边公园走了，压根没靠近过蓝色邮筒。",
+        "isBystander": true
       },
       {
         "id": "ep2_t4",
         "npcKey": "char_thief",
         "spriteKey": "char_thief",
         "speaker": "怪盗 U",
-        "role": "神秘怪盗",
-        "badgeColor": "#6B42A8",
-        "quote": "我案发时一直在自己岗位上，但我记得当时看到有人鬼鬼祟祟经过「绿叶商业街」附近！"
+        "role": "神秘绅士怪盗（左撇子）",
+        "badgeColor": "#8E44AD",
+        "quote": "8:15 我确实路过商业街买咖啡顺便踩点，但本大爷只会用定制烫金信纸、左撇子花体钢笔加紫色火漆！",
+        "followUp": "你仔细看假信上字母 U 的收笔方向——那根本不是左撇子写的，别拿咖啡小票随便冤枉本大爷！"
+      },
+      {
+        "id": "ep2_t5",
+        "npcKey": "char_apprentice",
+        "spriteKey": "char_apprentice",
+        "speaker": "见习助手豆豆",
+        "role": "校园摄影记者（右撇子）",
+        "badgeColor": "#27AE60",
+        "quote": "8:30 到 8:55 我一直在两百米外的街尾小巷拍流浪橘猫，连蓝色邮筒十米以内都没靠近过！",
+        "followUp": "（听见“8:40 咔嚓声与绿影”时下意识把小相机往背后藏，镜头前端空荡荡地少了镜头盖……）"
       }
     ],
     "clues": [
       {
         "id": "ep2_c1",
-        "label": "相机镜头盖",
-        "note": "邮筒缝隙下掉着一枚小型相机镜头盖，背面刻着「豆豆」缩写。",
-        "hint": "检查蓝色邮筒底座附近。",
+        "label": "邮筒缝37mm豆字镜头盖",
+        "note": "邮筒底座石缝里的迷你 37mm 镜头盖，内侧贴着磨花的“豆”字姓名贴——而豆豆的相机正缺镜头盖！",
+        "hint": "低头看看画面右下方蓝色邮筒底座阴影里的石缝！",
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.74,
-            "ry": 0.75,
-            "r": 0.085
+            "rx": 0.26,
+            "ry": 0.66,
+            "r": 0.048
           }
         ]
       },
       {
         "id": "ep2_c2",
-        "label": "油性马克笔渍",
-        "note": "预告函背面蹭到绿色水彩和油性笔印，和豆豆指尖的墨渍吻合。",
-        "hint": "放大查看邮筒口的纸片痕迹。",
+        "label": "右撇子圆头笔迹与草绿水彩蹭痕",
+        "note": "1.5mm 圆头细笔右撇子收笔（排红狐与左撇子怪盗 U），右下角蹭有豆豆右手小指画校报沾的草绿水彩！",
+        "hint": "检查画面右侧展示台上的紫色假预告函信封与字迹。",
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.66,
+            "ry": 0.75,
+            "r": 0.05
           }
         ]
       },
       {
         "id": "ep2_c3",
-        "label": "脚踏车泥印",
-        "note": "邮筒旁只有轻型儿童单车胎印，不是成年人的皮鞋印。",
-        "hint": "留意街道中央停放的自行车旁。",
+        "label": "75cm处绿色童车漆擦痕",
+        "note": "邮筒离地 75cm 处留有新鲜草绿色金属刮痕，正合绿色折叠童车车把高度——投信人踩车垫脚塞信！",
+        "hint": "仔细看邮筒下方蓝漆表面那道新鲜的绿色刮痕。",
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.56,
-            "ry": 0.7,
-            "r": 0.085
+            "rx": 0.6,
+            "ry": 0.74,
+            "r": 0.048
+          }
+        ]
+      },
+      {
+        "id": "ep2_c4",
+        "label": "8:41:12橱窗反光误拍",
+        "note": "豆豆相机存储卡 8:41:12 误触快门的歪斜照，对面擦亮的玩具店玻璃橱窗清清楚楚倒映出他垫脚塞紫信！",
+        "hint": "看看画面左上方玩具店擦得锃亮的玻璃橱窗反光区域！",
+        "isDistractor": false,
+        "hitboxes": [
+          {
+            "rx": 0.18,
+            "ry": 0.74,
+            "r": 0.05
           }
         ]
       },
       {
         "id": "ep2_d1",
-        "label": "黄色小鸭玩偶",
-        "note": "【干扰项】这是玩具店门口的常规摆件，并没有被动过的痕迹。",
-        "hint": "小鸭玩偶只是街边普通装饰。",
+        "label": "红狐6mm宽扁斜头紫笔",
+        "note": "干扰项！笔头宽 6mm 画不出假信 1.5mm 细圆字迹，且熊老板作证 8:25–8:55 红狐全程未离开长椅。",
+        "hint": "",
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.26,
+            "rx": 0.36,
+            "ry": 0.67,
+            "r": 0.048
+          }
+        ]
+      },
+      {
+        "id": "ep2_d2",
+        "label": "怪盗U 8:15咖啡馆小票",
+        "note": "干扰项！虽证明怪盗 U 8:15 在街角，但他是左撇子，写不出右撇子字迹也不会蹭上右手草绿水彩。",
+        "hint": "",
+        "isDistractor": true,
+        "hitboxes": [
+          {
+            "rx": 0.52,
             "ry": 0.66,
-            "r": 0.085
+            "r": 0.048
+          }
+        ]
+      },
+      {
+        "id": "ep2_d3",
+        "label": "撕碎的玩具店打折传单",
+        "note": "干扰项！背面沾着扫帚灰尘，只是清晨 7:30 清洁工扫街遗留的普通周年展宣传单。",
+        "hint": "",
+        "isDistractor": true,
+        "hitboxes": [
+          {
+            "rx": 0.44,
+            "ry": 0.72,
+            "r": 0.052
+          }
+        ]
+      },
+      {
+        "id": "ep2_d4",
+        "label": "邮筒顶积灰旧橡皮鸭",
+        "note": "干扰项！表面落满厚灰，是前几天小朋友弄丢后好心路人放在邮筒顶等失主的。",
+        "hint": "",
+        "isDistractor": true,
+        "hitboxes": [
+          {
+            "rx": 0.42,
+            "ry": 0.84,
+            "r": 0.048
           }
         ]
       }
     ],
     "suspects": [
       {
-        "id": "char_apprentice",
-        "key": "char_apprentice",
-        "name": "见习助手豆豆",
-        "role": "摄影小记者",
-        "badgeColor": "#5CA86E",
-        "trait": "背着小相机四处抓拍、偶尔粗心弄乱现场",
-        "isCulprit": true,
-        "exoneration": ""
-      },
-      {
         "id": "npc_penguin",
         "key": "char_police",
         "name": "企鹅邮差",
         "role": "小镇快递员",
-        "badgeColor": "#3B92B8",
-        "trait": "走起路来摇摇摆摆、记得每家每户的投递时刻",
+        "badgeColor": "#2980B9",
+        "trait": "8:45 偷买蛋挞迟到 5 分钟；无童车与草绿水彩",
         "isCulprit": false,
-        "exoneration": "企鹅邮差的时间线已由现场记录与目击者交叉核实，且与关键物证「相机镜头盖」完全无关。"
+        "exoneration": "我只是嘴馋买了两块蛋挞迟到五分钟，既没骑绿色童车也没沾草绿水彩呀！"
       },
       {
         "id": "npc_fox",
         "key": "char_thief",
         "name": "红狐魔术师",
-        "role": "街头魔术演员",
-        "badgeColor": "#D45D3A",
-        "trait": "擅长障眼法与丝巾魔术、袖口常藏闪光纸屑",
+        "role": "街头魔术师",
+        "badgeColor": "#D35400",
+        "trait": "包里有 6mm 宽扁头紫笔；熊老板证实 8:25–8:55 未过马路",
         "isCulprit": false,
-        "exoneration": "红狐魔术师案发时段有确凿不在场证明，身上也没有「相机镜头盖」或「油性马克笔渍」的相关痕迹。"
+        "exoneration": "我的宽扁头笔写不出细圆字，熊老板擦玻璃全程看着我坐在对面长椅没起身呢！"
       },
       {
         "id": "char_thief",
         "key": "char_thief",
         "name": "怪盗 U",
-        "role": "神秘怪盗",
-        "badgeColor": "#6B42A8",
-        "trait": "戴礼帽穿紫披风、擅长变装与预告函、总爱炫耀技巧",
+        "role": "神秘绅士怪盗",
+        "badgeColor": "#8E44AD",
+        "trait": "左撇子；8:15 在街角买咖啡；惯用烫金纸与紫火漆",
         "isCulprit": false,
-        "exoneration": "怪盗 U的证言与其他证人完全吻合，已被物证「相机镜头盖」和「油性马克笔渍」逻辑排除。"
+        "exoneration": "本大爷是左撇子！假信是右撇子细圆笔迹还蹭了右手草绿水彩，怎么可能是我写的！"
+      },
+      {
+        "id": "char_apprentice",
+        "key": "char_apprentice",
+        "name": "见习助手豆豆",
+        "role": "校园摄影记者",
+        "badgeColor": "#27AE60",
+        "trait": "右撇子；骑绿色折叠童车；缺 37mm 镜头盖；右手沾草绿水彩",
+        "isCulprit": true,
+        "exoneration": ""
       }
     ],
     "culpritId": "char_apprentice",
     "culpritName": "见习助手豆豆",
     "culpritKey": "char_apprentice",
     "deduction": {
-      "question": "结合全部 4 位嫌疑人的口供与关键物证「相机镜头盖」「油性马克笔渍」「脚踏车泥印」，哪条推理链条唯一成立？",
+      "question": "结合全员口供与现场物证，通过三步排除法锁死投递假信的真正对象！",
       "options": [
         {
-          "id": "ep2_ded_ok",
-          "text": "「相机镜头盖」与「油性马克笔渍」直接戳穿了见习助手豆豆的不在场谎言，再结合「脚踏车泥印」形成完整铁证链，真凶必是见习助手豆豆！",
+          "id": "d1",
+          "text": "用笔头、惯用手、时间线与蛋挞不在场证明逐一排除三位清白嫌疑人",
           "ok": true,
-          "feedback": "呼噜呼噜~逻辑严密！已排除干扰项并锁定见习助手豆豆的双重矛盾！"
+          "feedback": "逻辑严密！排除三位后，只有唯一一位嫌疑人与镜头盖、车漆和水彩印全部吻合。"
         },
         {
-          "id": "ep2_ded_w1",
-          "text": "仅凭干扰项「黄色小鸭玩偶」就能断定是企鹅邮差干的，不用核对其他人证言。",
+          "id": "d2",
+          "text": "包里有紫色马克笔的人一定就是投信人",
           "ok": false,
-          "feedback": "不对！「黄色小鸭玩偶」只是现场干扰项，且企鹅邮差有明确不在场证明！"
-        },
-        {
-          "id": "ep2_ded_w2",
-          "text": "因为红狐魔术师当时离现场最近，凭直觉猜就是他干的。",
-          "ok": false,
-          "feedback": "侦探绝不能靠直觉乱猜！必须用物证直接戳穿嫌疑人本人的口供谎言！"
+          "feedback": "不够严谨！必须核对笔头粗细和熊老板的不在场证言。"
         }
       ]
     },
-    "continuityTease": "第 2 话结案！下一话预告：第 3 话《事务所七点钟谜案》等待解锁！",
+    "continuityTease": "怪盗 U 临走笑着放话：「多谢还我清白，下一次我会送你一道真正值得思考的时间谜题！」事务所橡木壁钟正滴答作响……",
     "contraRounds": [
       {
-        "lie": "见习助手豆豆：「我早上一直在对街拍风景，根本没靠近过蓝色邮筒！」",
-        "winText": "呼噜！等等！物证「相机镜头盖」直接证明你在说谎：邮筒缝隙下掉着一枚小型相机镜头盖，背面刻着「豆豆」缩写。",
+        "lie": "前辈你搞错啦！我 8:30 到 8:55 一直在街尾拍流浪橘猫，连蓝色邮筒十米以内都没靠近过！",
+        "winText": "呼噜！等等！你相机镜头上空荡荡的 37mm 镜头盖就躺在邮筒石缝里，内侧还贴着“豆”字姓名贴！",
         "evidences": [
           {
             "clueId": "ep2_c1",
-            "label": "相机镜头盖",
+            "label": "邮筒缝37mm豆字镜头盖",
             "ok": true
           },
           {
             "clueId": "ep2_c2",
-            "label": "油性马克笔渍",
+            "label": "右撇子圆头笔迹与草绿水彩蹭痕",
             "ok": false
           },
           {
             "clueId": "ep2_c3",
-            "label": "脚踏车泥印",
+            "label": "75cm处绿色童车漆擦痕",
+            "ok": false
+          },
+          {
+            "clueId": "ep2_c4",
+            "label": "8:41:12橱窗反光误拍",
             "ok": false
           }
         ]
       },
       {
-        "lie": "见习助手豆豆：「预告函是用钢笔写的，我背包里只有相机和采访本！」",
-        "winText": "铁证如山！「油性马克笔渍」彻底粉碎了你的狡辩：预告函背面蹭到绿色水彩和油性笔印，和豆豆指尖的墨渍吻合。",
+        "lie": "那是我昨天路过磕掉的！再说了我只有相机和采访本，红狐包里才装着紫马克笔，干嘛不查他？！",
+        "winText": "红狐是宽扁斜头笔且全程没过马路！伸出你右手小指看看——假信右下角蹭着和你一模一样的草绿水彩！",
         "evidences": [
           {
             "clueId": "ep2_c1",
-            "label": "相机镜头盖",
+            "label": "邮筒缝37mm豆字镜头盖",
             "ok": false
           },
           {
             "clueId": "ep2_c2",
-            "label": "油性马克笔渍",
+            "label": "右撇子圆头笔迹与草绿水彩蹭痕",
             "ok": true
           },
           {
             "clueId": "ep2_c3",
-            "label": "脚踏车泥印",
+            "label": "75cm处绿色童车漆擦痕",
             "ok": false
+          },
+          {
+            "clueId": "ep2_c4",
+            "label": "8:41:12橱窗反光误拍",
+            "ok": false
+          }
+        ]
+      },
+      {
+        "lie": "我早上帮邮差扶信箱不小心蹭到水彩不行吗？反正 8:40 根本没人亲眼看见我投信！",
+        "winText": "你胸前的小相机看见了！8:40 误触快门拍下的 8:41:12 歪斜照里，玩具店玻璃橱窗清清楚楚倒映出你垫脚塞紫信！",
+        "evidences": [
+          {
+            "clueId": "ep2_c1",
+            "label": "邮筒缝37mm豆字镜头盖",
+            "ok": false
+          },
+          {
+            "clueId": "ep2_c2",
+            "label": "右撇子圆头笔迹与草绿水彩蹭痕",
+            "ok": false
+          },
+          {
+            "clueId": "ep2_c3",
+            "label": "75cm处绿色童车漆擦痕",
+            "ok": false
+          },
+          {
+            "clueId": "ep2_c4",
+            "label": "8:41:12橱窗反光误拍",
+            "ok": true
           }
         ]
       }
     ],
     "puzzleType": "spot_odd",
-    "puzzleTitle": "放大镜找不同 (Lv.1)"
+    "puzzleTitle": "放大镜找不同 (Lv.1)",
+    "neutralInvestigation": true,
+    "eliminationSteps": [
+      {
+        "prompt": "【排除步骤 1/3 · 笔头粗细与熊老板证言】假信是 1.5mm 细圆头笔迹，谁包里只有 6mm 宽扁斜头笔，且 8:25–8:55 被熊老板证实没离开过长椅？点击排除！",
+        "targetSuspectId": "npc_fox",
+        "successFeedback": "排除正确！红狐魔术师的宽扁头紫笔写不出细圆字，而且熊老板证实他没过马路靠近邮筒！",
+        "wrongHint": "核对一下谁的笔头是 6mm 宽扁斜头，且熊老板证实一直在长椅边。"
+      },
+      {
+        "prompt": "【排除步骤 2/3 · 惯用手与时间证言】假信是右撇子写成的，哪位嫌疑人是左撇子且 8:15 在街角买咖啡后 8:20 就去了北边公园？点击排除！",
+        "targetSuspectId": "char_thief",
+        "successFeedback": "排除正确！怪盗 U 是左撇子，不可能在信纸右下角蹭上右撇子水彩印，8:20 后也不在现场！",
+        "wrongHint": "看看谁的咖啡小票时间是 8:15，而且本人强调自己是左撇子。"
+      },
+      {
+        "prompt": "【排除步骤 3/3 · 迟到真相】剩下两位中，谁只是 8:45 偷买蛋挞迟到了五分钟，身上既没有绿色折叠童车也没有 37mm 镜头盖？点击排除！",
+        "targetSuspectId": "npc_penguin",
+        "successFeedback": "排除正确！企鹅邮差只是偷买蛋挞怕扣工资才瞒报时间，和假信及车漆无关！准备指认最后一位嫌疑人吧。",
+        "wrongHint": "听听哪位证人在追问中承认自己 8:45 是去买蛋挞了。"
+      }
+    ]
   },
   {
     "id": 3,
@@ -666,7 +938,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "小熊布朗",
         "role": "侦探助手",
         "badgeColor": "#9C6B3B",
-        "quote": "我全程都能互相作证！真正说谎的人肯定隐瞒了自己接触过「呼噜宝事务所」的事实！"
+        "quote": "我全程都能互相作证！真正说谎的人肯定隐瞒了自己接触过「呼噜宝事务所」的事实！",
+        "followUp": "我 6:50 到 7:15 一直坐在书桌前整理昨天借阅的案卷，没碰过挂钟也没带螺丝刀！"
       },
       {
         "id": "ep3_t2",
@@ -675,7 +948,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "考拉管理员",
         "role": "小镇图书馆馆员",
         "badgeColor": "#7D8C78",
-        "quote": "案发前一切正常，直到有人打断秩序，我敢保证线索就藏在「齿轮润滑油滴」和「迷你十字螺丝」里！"
+        "quote": "案发前一切正常，直到有人打断秩序，我敢保证线索就藏在「齿轮润滑油滴」和「迷你十字螺丝」里！",
+        "followUp": "我 6:55 在前台核对借书卡登记本，全程都有时间戳记录，而且我连挂钟后盖怎么开都不知道。"
       },
       {
         "id": "ep3_t3",
@@ -684,7 +958,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "松鼠钟表匠",
         "role": "老街钟表店主",
         "badgeColor": "#B86B2B",
-        "quote": "我只是路过门口打个招呼，从来没碰过事务所里的钟和书柜！（我发誓自己有不在场证明！）"
+        "quote": "我只是路过门口打个招呼，从来没碰过事务所里的钟和书柜！（我发誓自己有不在场证明！）",
+        "followUp": "我只是路过事务所门口看了一眼，才没动过什么齿轮和螺丝呢……不过我刚才好像把手帕落在门边了。"
       },
       {
         "id": "ep3_t4",
@@ -693,7 +968,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "企鹅邮差",
         "role": "小镇快递员",
         "badgeColor": "#3B92B8",
-        "quote": "我可以作证！我没碰过现场物品，但我隐约注意到了和「齿轮润滑油滴」有关的异常动静！"
+        "quote": "我可以作证！我没碰过现场物品，但我隐约注意到了和「齿轮润滑油滴」有关的异常动静！",
+        "followUp": "我 7:00 整在楼下投递早报，7:05 才上楼敲门，手里只有一摞信件和签收单，没机会拨动挂钟。"
       }
     ],
     "clues": [
@@ -705,9 +981,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
-            "r": 0.085
+            "rx": 0.34,
+            "ry": 0.68,
+            "r": 0.048
           }
         ]
       },
@@ -719,9 +995,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
-            "r": 0.085
+            "rx": 0.28,
+            "ry": 0.65,
+            "r": 0.045
           }
         ]
       },
@@ -733,9 +1009,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
-            "r": 0.085
+            "rx": 0.28,
+            "ry": 0.82,
+            "r": 0.05
           }
         ]
       },
@@ -747,9 +1023,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
-            "r": 0.085
+            "rx": 0.29,
+            "ry": 0.86,
+            "r": 0.054
           }
         ]
       }
@@ -800,25 +1076,19 @@ export const EPISODES: EpisodeDef[] = [
     "culpritName": "松鼠钟表匠",
     "culpritKey": "char_brown",
     "deduction": {
-      "question": "结合全部 4 位嫌疑人的口供与关键物证「齿轮润滑油滴」「迷你十字螺丝」「拨慢的时针痕」，哪条推理链条唯一成立？",
+      "question": "结合 4 位证人的追问与现场线索，排除三位拥有时间记录的清白者！",
       "options": [
         {
-          "id": "ep3_ded_ok",
-          "text": "「齿轮润滑油滴」与「迷你十字螺丝」直接戳穿了松鼠钟表匠的不在场谎言，再结合「拨慢的时针痕」形成完整铁证链，真凶必是松鼠钟表匠！",
+          "id": "d1",
+          "text": "核对整理案卷、前台登记与楼下投递三条时间线，排除三位清白嫌疑人",
           "ok": true,
-          "feedback": "呼噜呼噜~逻辑严密！已排除干扰项并锁定松鼠钟表匠的双重矛盾！"
+          "feedback": "漂亮！只有最后一位嫌疑人携带精密工具，能留下油滴与十字螺丝。"
         },
         {
-          "id": "ep3_ded_w1",
-          "text": "仅凭干扰项「散落的旧报纸」就能断定是小熊布朗干的，不用核对其他人证言。",
+          "id": "d2",
+          "text": "因为现场有旧报纸就直接猜是送信人干的",
           "ok": false,
-          "feedback": "不对！「散落的旧报纸」只是现场干扰项，且小熊布朗有明确不在场证明！"
-        },
-        {
-          "id": "ep3_ded_w2",
-          "text": "因为考拉管理员当时离现场最近，凭直觉猜就是他干的。",
-          "ok": false,
-          "feedback": "侦探绝不能靠直觉乱猜！必须用物证直接戳穿嫌疑人本人的口供谎言！"
+          "feedback": "不能只看单一物品，要核对时间记录与工具特征。"
         }
       ]
     },
@@ -868,7 +1138,28 @@ export const EPISODES: EpisodeDef[] = [
       }
     ],
     "puzzleType": "shadow_match",
-    "puzzleTitle": "月光黑影配对 (Lv.1)"
+    "puzzleTitle": "月光黑影配对 (Lv.1)",
+    "neutralInvestigation": true,
+    "eliminationSteps": [
+      {
+        "prompt": "【排除步骤 1/3 · 案卷时间线】6:50–7:15 一直在书桌前整理案卷、手里只有笔记本没有工具的是谁？点击排除！",
+        "targetSuspectId": "char_brown",
+        "successFeedback": "排除正确！小熊布朗全程整理案卷，没有机会也不携带精密钟表工具！",
+        "wrongHint": "核对一下谁在 6:50–7:15 一直留在书桌前整理案卷。"
+      },
+      {
+        "prompt": "【排除步骤 2/3 · 登记时间戳】6:55 在前台登记借书卡、全程有时间记录且不会拆挂钟的是谁？点击排除！",
+        "targetSuspectId": "npc_koala",
+        "successFeedback": "排除正确！考拉管理员全程在前台登记借书卡，与油滴和十字螺丝毫无关联！",
+        "wrongHint": "看看谁的追问里提到了前台借书卡登记本。"
+      },
+      {
+        "prompt": "【排除步骤 3/3 · 投递路线】7:00 整在楼下投递早报、7:05 才上楼敲门的是谁？点击排除！",
+        "targetSuspectId": "npc_penguin",
+        "successFeedback": "排除正确！企鹅邮差 7:00 在楼下送信，根本没接触过挂钟！去指认最后一位嫌疑人吧。",
+        "wrongHint": "确认一下哪位证人 7:00 正在楼下投递早报。"
+      }
+    ]
   },
   {
     "id": 4,
@@ -878,8 +1169,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 4 话 · 深夜面粉爪印真相",
     "location": "胡萝卜面包屋后厨",
     "hook": "面包屋半夜响起偷吃声，地板上留下一串圆滚滚的动物爪印！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -905,7 +1196,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "斗牛犬老板",
         "role": "胡萝卜面包屋店主",
         "badgeColor": "#C87D44",
-        "quote": "我昨晚九点就锁门回楼上睡觉了，半夜绝对没下过厨房！（我发誓自己有不在场证明！）"
+        "quote": "我昨晚九点就锁门回楼上睡觉了，半夜绝对没下过厨房！（我发誓自己有不在场证明！）",
+        "followUp": "昨晚我确实在后厨泡了杯蜂蜜茶，可、可我后来回前厅锁门了，围裙上的纽扣哪时候掉的我也不知道……"
       },
       {
         "id": "ep4_t2",
@@ -914,7 +1206,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "熊猫大厨",
         "role": "温泉旅馆主厨",
         "badgeColor": "#454A52",
-        "quote": "我案发时一直在自己岗位上，但我记得当时看到有人鬼鬼祟祟经过「胡萝卜面包屋后厨」附近！"
+        "quote": "我案发时一直在自己岗位上，但我记得当时看到有人鬼鬼祟祟经过「胡萝卜面包屋后厨」附近！",
+        "followUp": "我昨晚 10 点就收拾完竹筒灶台回宿舍休息了，我腰间别的是竹制调味勺，围裙纽扣也一颗不少！"
       },
       {
         "id": "ep4_t3",
@@ -923,7 +1216,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "浣熊夜班保安",
         "role": "商场与博物馆保安",
         "badgeColor": "#5D6670",
-        "quote": "我可以作证！我没碰过现场物品，但我隐约注意到了和「围裙纽扣」有关的异常动静！"
+        "quote": "我可以作证！我没碰过现场物品，但我隐约注意到了和「围裙纽扣」有关的异常动静！",
+        "followUp": "我 10:15 巡逻到面包屋后巷时手电筒一直开着，我只喝热可可不喝蜂蜜茶，门外还有监控打卡记录。"
       },
       {
         "id": "ep4_t4",
@@ -932,7 +1226,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "垂耳兔甜点师",
         "role": "糖果工坊主厨",
         "badgeColor": "#E88AA8",
-        "quote": "请仔细查查现场吧！我当时有确凿不在场证明，绝不是我干的，留意「大号肉垫粉印」的痕迹！"
+        "quote": "请仔细查查现场吧！我当时有确凿不在场证明，绝不是我干的，留意「大号肉垫粉印」的痕迹！",
+        "followUp": "我 9:30 就结束裱花工作回家了，随身只带草莓香精小瓶，而且我的兔脚印又窄又小，绝对不是大号肉垫！"
       }
     ],
     "clues": [
@@ -944,14 +1239,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
-            "r": 0.085
-          },
-          {
-            "rx": 0.13,
-            "ry": 0.9,
-            "r": 0.08
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.046
           }
         ]
       },
@@ -963,14 +1253,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
-            "r": 0.085
-          },
-          {
-            "rx": 0.31,
-            "ry": 0.68,
-            "r": 0.08
+            "rx": 0.5,
+            "ry": 0.67,
+            "r": 0.054
           }
         ]
       },
@@ -982,14 +1267,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.56,
-            "ry": 0.61,
-            "r": 0.085
-          },
-          {
             "rx": 0.64,
-            "ry": 0.61,
-            "r": 0.08
+            "ry": 0.69,
+            "r": 0.054
           }
         ]
       },
@@ -1001,9 +1281,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.28,
+            "ry": 0.82,
+            "r": 0.058
           }
         ]
       }
@@ -1054,25 +1334,19 @@ export const EPISODES: EpisodeDef[] = [
     "culpritName": "斗牛犬老板",
     "culpritKey": "char_baker",
     "deduction": {
-      "question": "结合全部 4 位嫌疑人的口供与关键物证「围裙纽扣」「大号肉垫粉印」「温热蜂蜜茶杯」，哪条推理链条唯一成立？",
+      "question": "结合脚印特征、饮品习惯与围裙状态，逐一排除三位清白嫌疑人！",
       "options": [
         {
-          "id": "ep4_ded_ok",
-          "text": "「围裙纽扣」与「大号肉垫粉印」直接戳穿了斗牛犬老板的不在场谎言，再结合「温热蜂蜜茶杯」形成完整铁证链，真凶必是斗牛犬老板！",
+          "id": "d1",
+          "text": "用脚印大小、打卡记录和围裙纽扣完整性依次排除三位清白者",
           "ok": true,
-          "feedback": "呼噜呼噜~逻辑严密！已排除干扰项并锁定斗牛犬老板的双重矛盾！"
+          "feedback": "严谨！纽扣、大号肉垫与温热蜂蜜茶正好指向同一位对象。"
         },
         {
-          "id": "ep4_ded_w1",
-          "text": "仅凭干扰项「玻璃防尘罩」就能断定是熊猫大厨干的，不用核对其他人证言。",
+          "id": "d2",
+          "text": "只看台面上有玻璃防尘罩就随便猜一个人",
           "ok": false,
-          "feedback": "不对！「玻璃防尘罩」只是现场干扰项，且熊猫大厨有明确不在场证明！"
-        },
-        {
-          "id": "ep4_ded_w2",
-          "text": "因为浣熊夜班保安当时离现场最近，凭直觉猜就是他干的。",
-          "ok": false,
-          "feedback": "侦探绝不能靠直觉乱猜！必须用物证直接戳穿嫌疑人本人的口供谎言！"
+          "feedback": "玻璃防尘罩是厨房常规物品，不能单独作为定案依据。"
         }
       ]
     },
@@ -1122,7 +1396,28 @@ export const EPISODES: EpisodeDef[] = [
       }
     ],
     "puzzleType": "count_clues",
-    "puzzleTitle": "快眼数证物 (Lv.1)"
+    "puzzleTitle": "快眼数证物 (Lv.1)",
+    "neutralInvestigation": true,
+    "eliminationSteps": [
+      {
+        "prompt": "【排除步骤 1/3 · 脚印大小与下班时间】谁 9:30 就回家了，而且脚印又窄又小，不可能留下大号肉垫粉印？点击排除！",
+        "targetSuspectId": "npc_rabbit",
+        "successFeedback": "排除正确！垂耳兔甜点师下班最早且爪印窄小，与现场大号肉垫粉印明显不符！",
+        "wrongHint": "核对一下谁提到了自己的脚印又窄又小且 9:30 回家。"
+      },
+      {
+        "prompt": "【排除步骤 2/3 · 打卡与饮品习惯】谁 10:15 巡逻有打卡记录，且平时只喝热可可不喝蜂蜜茶？点击排除！",
+        "targetSuspectId": "npc_raccoon",
+        "successFeedback": "排除正确！浣熊夜班保安在后巷有打卡记录，也不喝温热蜂蜜茶！",
+        "wrongHint": "看看哪位证人在追问里说了自己只喝热可可。"
+      },
+      {
+        "prompt": "【排除步骤 3/3 · 围裙检查】剩下两位中，谁 10 点就回宿舍且围裙纽扣一颗没少？点击排除！",
+        "targetSuspectId": "npc_panda",
+        "successFeedback": "排除正确！熊猫大厨的围裙完好无损，10 点也已离开后厨！准备指认最后一位吧。",
+        "wrongHint": "听听哪位厨师说自己围裙纽扣一颗不少。"
+      }
+    ]
   },
   {
     "id": 5,
@@ -1159,7 +1454,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "刺猬花艺师",
         "role": "向日葵花店主",
         "badgeColor": "#599E52",
-        "quote": "我案发时一直在自己岗位上，但我记得当时看到有人鬼鬼祟祟经过「绿叶商业街花铺」附近！"
+        "quote": "我案发时一直在自己岗位上，但我记得当时看到有人鬼鬼祟祟经过「绿叶商业街花铺」附近！",
+        "followUp": "向日葵都是我亲手种的，我哪会用盐水伤害它们！上午我一直在花棚后头修剪枯叶，邻居可以作证。"
       },
       {
         "id": "ep5_t2",
@@ -1168,7 +1464,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "红狐魔术师",
         "role": "街头魔术演员",
         "badgeColor": "#D45D3A",
-        "quote": "我只是路过买束满天星，连花盆的喷壶都没摸过！（我发誓自己有不在场证明！）"
+        "quote": "我只是路过买束满天星，连花盆的喷壶都没摸过！（我发誓自己有不在场证明！）",
+        "followUp": "上午我只是在花铺旁练了会儿丝巾魔术……诶？地上这些金色亮片可不是我故意撒进去的呀！"
       },
       {
         "id": "ep5_t3",
@@ -1177,7 +1474,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "梅花鹿画家",
         "role": "美术馆驻场画家",
         "badgeColor": "#C68B59",
-        "quote": "请仔细查查现场吧！我当时有确凿不在场证明，绝不是我干的，留意「金色闪光纸屑」的痕迹！"
+        "quote": "请仔细查查现场吧！我当时有确凿不在场证明，绝不是我干的，留意「金色闪光纸屑」的痕迹！",
+        "followUp": "我整个上午都在广场长椅那边写生，画布上的水彩还没干呢，我背包里只有颜料盒没有喷壶。"
       },
       {
         "id": "ep5_t4",
@@ -1186,7 +1484,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "垂耳兔甜点师",
         "role": "糖果工坊主厨",
         "badgeColor": "#E88AA8",
-        "quote": "我全程都能互相作证！真正说谎的人肯定隐瞒了自己接触过「绿叶商业街花铺」的事实！"
+        "quote": "我全程都能互相作证！真正说谎的人肯定隐瞒了自己接触过「绿叶商业街花铺」的事实！",
+        "followUp": "我 10 点送完马卡龙就回甜品屋了，带的是草莓香精，从来不碰盐水瓶和亮片。"
       }
     ],
     "clues": [
@@ -1198,9 +1497,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.74,
-            "ry": 0.75,
-            "r": 0.085
+            "rx": 0.17,
+            "ry": 0.62,
+            "r": 0.05
           }
         ]
       },
@@ -1212,9 +1511,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.64,
+            "ry": 0.79,
+            "r": 0.048
           }
         ]
       },
@@ -1226,9 +1525,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.56,
-            "ry": 0.7,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.79,
+            "r": 0.052
           }
         ]
       },
@@ -1240,9 +1539,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.26,
-            "ry": 0.66,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       }
@@ -1293,25 +1592,19 @@ export const EPISODES: EpisodeDef[] = [
     "culpritName": "红狐魔术师",
     "culpritKey": "char_thief",
     "deduction": {
-      "question": "结合全部 4 位嫌疑人的口供与关键物证「盐水魔术瓶」「金色闪光纸屑」「被调换的喷壶」，哪条推理链条唯一成立？",
+      "question": "结合写生、送货路线与护理证言，逐一排除三位清白嫌疑人！",
       "options": [
         {
-          "id": "ep5_ded_ok",
-          "text": "「盐水魔术瓶」与「金色闪光纸屑」直接戳穿了红狐魔术师的不在场谎言，再结合「被调换的喷壶」形成完整铁证链，真凶必是红狐魔术师！",
+          "id": "d1",
+          "text": "排除送完点心离开的、广场写生的以及有邻居作证的花艺师",
           "ok": true,
-          "feedback": "呼噜呼噜~逻辑严密！已排除干扰项并锁定红狐魔术师的双重矛盾！"
+          "feedback": "太棒了！剩下的唯一一位与金色闪光纸屑、盐水魔术瓶完全吻合。"
         },
         {
-          "id": "ep5_ded_w1",
-          "text": "仅凭干扰项「落叶扫帚」就能断定是刺猬花艺师干的，不用核对其他人证言。",
+          "id": "d2",
+          "text": "花铺里有落叶扫帚，一定是负责扫地的人干的",
           "ok": false,
-          "feedback": "不对！「落叶扫帚」只是现场干扰项，且刺猬花艺师有明确不在场证明！"
-        },
-        {
-          "id": "ep5_ded_w2",
-          "text": "因为梅花鹿画家当时离现场最近，凭直觉猜就是他干的。",
-          "ok": false,
-          "feedback": "侦探绝不能靠直觉乱猜！必须用物证直接戳穿嫌疑人本人的口供谎言！"
+          "feedback": "扫帚是正常清洁工具，不能跳过核对人证与关键痕证。"
         }
       ]
     },
@@ -1361,7 +1654,28 @@ export const EPISODES: EpisodeDef[] = [
       }
     ],
     "puzzleType": "whack_thief",
-    "puzzleTitle": "快手抓真凶 (Lv.1)"
+    "puzzleTitle": "快手抓真凶 (Lv.1)",
+    "neutralInvestigation": true,
+    "eliminationSteps": [
+      {
+        "prompt": "【排除步骤 1/3 · 送货路线】10 点送完马卡龙就回甜品屋、只带草莓香精不碰亮片的是谁？点击排除！",
+        "targetSuspectId": "npc_rabbit",
+        "successFeedback": "排除正确！垂耳兔甜点师送完点心就离开了，没有接触盐水瓶和闪光纸屑！",
+        "wrongHint": "核对一下谁 10 点送完马卡龙就回了甜品屋。"
+      },
+      {
+        "prompt": "【排除步骤 2/3 · 写生不在场证明】整个上午都在广场长椅写生、背包里只有水彩颜料的是谁？点击排除！",
+        "targetSuspectId": "npc_deer",
+        "successFeedback": "排除正确！梅花鹿画家一直在广场写生，没有机会调换喷壶！",
+        "wrongHint": "看看哪位证人在广场长椅写生且画布还没干。"
+      },
+      {
+        "prompt": "【排除步骤 3/3 · 护理记录与动机】剩下两位中，谁亲手种了向日葵且在花棚后修剪枯叶、有邻居作证？点击排除！",
+        "targetSuspectId": "npc_hedgehog",
+        "successFeedback": "排除正确！刺猬花艺师一直在花棚后修剪枯叶，没有动机毁掉心爱的向日葵！去指认最后一位吧。",
+        "wrongHint": "确认一下哪位花艺师是向日葵的主人且有邻居作证。"
+      }
+    ]
   },
   {
     "id": 6,
@@ -1398,7 +1712,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "考拉管理员",
         "role": "小镇图书馆馆员",
         "badgeColor": "#7D8C78",
-        "quote": "我可以作证！我没碰过现场物品，但我隐约注意到了和「绒布手套纤维」有关的异常动静！"
+        "quote": "我可以作证！我没碰过现场物品，但我隐约注意到了和「绒布手套纤维」有关的异常动静！",
+        "followUp": "我 2 点到 3 点一直守在总台盖借书章，手上沾的是蓝印泥，根本没有戴过绒布手套！"
       },
       {
         "id": "ep6_t2",
@@ -1407,7 +1722,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "山羊老教授",
         "role": "天文台与历史学者",
         "badgeColor": "#8E8B7A",
-        "quote": "请仔细查查现场吧！我当时有确凿不在场证明，绝不是我干的，留意「借阅卡涂改痕」的痕迹！"
+        "quote": "请仔细查查现场吧！我当时有确凿不在场证明，绝不是我干的，留意「借阅卡涂改痕」的痕迹！",
+        "followUp": "我一直在二楼古籍区研究星图，楼梯口登记本写得清清楚楚，没下楼碰过童话书架。"
       },
       {
         "id": "ep6_t3",
@@ -1416,7 +1732,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "乌龟古董商",
         "role": "老街藏品收藏家",
         "badgeColor": "#5A8A68",
-        "quote": "我一直在角落看《古董鉴赏》，根本没走到高架孤本区！（我发誓自己有不在场证明！）"
+        "quote": "我一直在角落看《古董鉴赏》，根本没走到高架孤本区！（我发誓自己有不在场证明！）",
+        "followUp": "我、我只是想借那本初版童话书看看品相……戴绒布手套是为了不弄脏纸页嘛，涂改借阅卡可不是我干的！"
       },
       {
         "id": "ep6_t4",
@@ -1425,7 +1742,8 @@ export const EPISODES: EpisodeDef[] = [
         "speaker": "见习助手豆豆",
         "role": "摄影小记者",
         "badgeColor": "#5CA86E",
-        "quote": "案发前一切正常，直到有人打断秩序，我敢保证线索就藏在「绒布手套纤维」和「借阅卡涂改痕」里！"
+        "quote": "案发前一切正常，直到有人打断秩序，我敢保证线索就藏在「绒布手套纤维」和「借阅卡涂改痕」里！",
+        "followUp": "我下午在操场拍社团活动，刚刚才跑进图书馆避风，相机时间戳能证明我 3 点前根本没进馆！"
       }
     ],
     "clues": [
@@ -1437,9 +1755,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
-            "r": 0.085
+            "rx": 0.58,
+            "ry": 0.61,
+            "r": 0.048
           }
         ]
       },
@@ -1451,9 +1769,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
-            "r": 0.085
+            "rx": 0.67,
+            "ry": 0.6,
+            "r": 0.048
           }
         ]
       },
@@ -1465,9 +1783,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
-            "r": 0.085
+            "rx": 0.76,
+            "ry": 0.61,
+            "r": 0.054
           }
         ]
       },
@@ -1479,9 +1797,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
-            "r": 0.085
+            "rx": 0.62,
+            "ry": 0.64,
+            "r": 0.048
           }
         ]
       }
@@ -1532,25 +1850,19 @@ export const EPISODES: EpisodeDef[] = [
     "culpritName": "乌龟古董商",
     "culpritKey": "char_brown",
     "deduction": {
-      "question": "结合全部 4 位嫌疑人的口供与关键物证「绒布手套纤维」「借阅卡涂改痕」「宽大书衣折痕」，哪条推理链条唯一成立？",
+      "question": "结合入馆时间、楼层登记与总台岗位记录，逐一排除三位清白嫌疑人！",
       "options": [
         {
-          "id": "ep6_ded_ok",
-          "text": "「绒布手套纤维」与「借阅卡涂改痕」直接戳穿了乌龟古董商的不在场谎言，再结合「宽大书衣折痕」形成完整铁证链，真凶必是乌龟古董商！",
+          "id": "d1",
+          "text": "用相机时间戳、二楼登记本和总台盖章记录逐一排除三位清白者",
           "ok": true,
-          "feedback": "呼噜呼噜~逻辑严密！已排除干扰项并锁定乌龟古董商的双重矛盾！"
+          "feedback": "完美推理！绒布手套纤维与借阅卡涂改痕精准锁定了唯一目标。"
         },
         {
-          "id": "ep6_ded_w1",
-          "text": "仅凭干扰项「断掉的铅笔芯」就能断定是考拉管理员干的，不用核对其他人证言。",
+          "id": "d2",
+          "text": "桌上有断掉的铅笔芯，随便挑一位学生就行",
           "ok": false,
-          "feedback": "不对！「断掉的铅笔芯」只是现场干扰项，且考拉管理员有明确不在场证明！"
-        },
-        {
-          "id": "ep6_ded_w2",
-          "text": "因为山羊老教授当时离现场最近，凭直觉猜就是他干的。",
-          "ok": false,
-          "feedback": "侦探绝不能靠直觉乱猜！必须用物证直接戳穿嫌疑人本人的口供谎言！"
+          "feedback": "断铅笔芯无法证明谁接触了童话书，必须回到证据链本身。"
         }
       ]
     },
@@ -1600,7 +1912,28 @@ export const EPISODES: EpisodeDef[] = [
       }
     ],
     "puzzleType": "memory_match",
-    "puzzleTitle": "证物翻牌记忆 (Lv.1)"
+    "puzzleTitle": "证物翻牌记忆 (Lv.1)",
+    "neutralInvestigation": true,
+    "eliminationSteps": [
+      {
+        "prompt": "【排除步骤 1/3 · 入馆时间戳】下午一直在操场拍社团活动、相机时间证明 3 点前没进馆的是谁？点击排除！",
+        "targetSuspectId": "char_apprentice",
+        "successFeedback": "排除正确！见习助手豆豆 3 点前根本不在图书馆里！",
+        "wrongHint": "核对一下谁有操场拍摄的相机时间戳。"
+      },
+      {
+        "prompt": "【排除步骤 2/3 · 楼层登记本】一直在二楼古籍区研究星图、登记本证实没下楼的是谁？点击排除！",
+        "targetSuspectId": "npc_goat",
+        "successFeedback": "排除正确！山羊老教授全程在二楼古籍区，没有接触童话书架！",
+        "wrongHint": "看看哪位教授一直在二楼研究星图。"
+      },
+      {
+        "prompt": "【排除步骤 3/3 · 盖章岗位】剩下两位中，谁 2 点到 3 点一直守在总台盖蓝印泥借书章、没戴过绒布手套？点击排除！",
+        "targetSuspectId": "npc_koala",
+        "successFeedback": "排除正确！考拉管理员一直在总台盖章，不戴绒布手套！准备指认最后一位吧。",
+        "wrongHint": "听听哪位管理员手上沾的是蓝印泥。"
+      }
+    ]
   },
   {
     "id": 7,
@@ -1610,8 +1943,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 7 话 · 糖果工坊草莓酱失",
     "location": "糖果工坊厨房",
     "hook": "垂耳兔甜点师熬了三小时的特级草莓酱罐子不翼而飞！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -1676,8 +2009,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -1695,8 +2028,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.5,
+            "ry": 0.85,
             "r": 0.085
           },
           {
@@ -1715,7 +2048,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -1733,9 +2066,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       }
@@ -1930,8 +2263,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -1944,8 +2277,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -1958,8 +2291,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.85,
             "r": 0.085
           }
         ]
@@ -2169,8 +2502,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.74,
-            "ry": 0.75,
+            "rx": 0.36,
+            "ry": 0.85,
             "r": 0.085
           }
         ]
@@ -2183,9 +2516,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.37,
+            "ry": 0.73,
+            "r": 0.056
           }
         ]
       },
@@ -2422,9 +2755,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.18,
+            "ry": 0.73,
+            "r": 0.056
           }
         ]
       },
@@ -2647,8 +2980,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.3,
+            "ry": 0.8,
             "r": 0.085
           }
         ]
@@ -2661,8 +2994,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.46,
+            "ry": 0.69,
             "r": 0.085
           }
         ]
@@ -2675,8 +3008,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.54,
+            "ry": 0.69,
             "r": 0.085
           }
         ]
@@ -2689,8 +3022,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
+            "rx": 0.15,
+            "ry": 0.65,
             "r": 0.085
           }
         ]
@@ -2886,8 +3219,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.36,
+            "ry": 0.85,
             "r": 0.085
           }
         ]
@@ -2900,8 +3233,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -2914,8 +3247,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.57,
+            "ry": 0.55,
             "r": 0.085
           }
         ]
@@ -3125,8 +3458,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -3139,8 +3472,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.71,
             "r": 0.085
           }
         ]
@@ -3153,8 +3486,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -3298,8 +3631,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 14 话 · 甜品大赛变咸的奶",
     "location": "商业街甜品广场",
     "hook": "决赛评委咬下冠军蛋糕却咸得皱眉——砂糖罐被换成了海盐！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -3364,13 +3697,13 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.22,
+            "ry": 0.6,
             "r": 0.085
           },
           {
-            "rx": 0.13,
-            "ry": 0.9,
+            "rx": 0.22,
+            "ry": 0.6,
             "r": 0.08
           }
         ]
@@ -3383,8 +3716,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -3403,7 +3736,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -3421,9 +3754,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       }
@@ -3632,9 +3965,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.79,
+            "ry": 0.7,
+            "r": 0.056
           }
         ]
       },
@@ -3660,8 +3993,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.26,
-            "ry": 0.66,
+            "rx": 0.36,
+            "ry": 0.85,
             "r": 0.085
           }
         ]
@@ -3871,9 +4204,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -4096,8 +4429,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.62,
+            "ry": 0.61,
             "r": 0.085
           }
         ]
@@ -4110,8 +4443,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -4124,8 +4457,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -4269,8 +4602,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 18 话 · 咖啡馆消失的配方",
     "location": "胡萝卜甜品屋",
     "hook": "祖传秘制红薯拿铁配方本从柜台抽屉里不翼而飞！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -4335,8 +4668,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -4354,8 +4687,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -4374,7 +4707,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -4392,9 +4725,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.62,
+            "ry": 0.55,
+            "r": 0.056
           }
         ]
       }
@@ -4603,9 +4936,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -4828,8 +5161,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.51,
+            "ry": 0.71,
             "r": 0.085
           }
         ]
@@ -4842,8 +5175,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.31,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -4870,8 +5203,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
+            "rx": 0.48,
+            "ry": 0.85,
             "r": 0.085
           }
         ]
@@ -5076,8 +5409,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.12,
+            "ry": 0.64,
             "r": 0.085
           }
         ]
@@ -5090,8 +5423,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.3,
+            "ry": 0.64,
             "r": 0.085
           }
         ]
@@ -5104,8 +5437,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.7,
+            "ry": 0.64,
             "r": 0.085
           }
         ]
@@ -5132,8 +5465,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.86,
+            "ry": 0.64,
             "r": 0.085
           }
         ]
@@ -5294,8 +5627,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 22 话 · 温泉旅馆失踪的黄",
     "location": "山谷温泉旅馆厨房",
     "hook": "旅馆地下温泉总阀的黄金钥匙不见了，再不找到全馆温泉就要停水！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -5369,8 +5702,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -5388,8 +5721,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -5408,7 +5741,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -5426,9 +5759,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -5440,9 +5773,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.46,
+            "ry": 0.85,
+            "r": 0.056
           }
         ]
       }
@@ -5677,8 +6010,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -5691,8 +6024,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -5705,8 +6038,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.58,
+            "ry": 0.76,
             "r": 0.085
           }
         ]
@@ -5733,8 +6066,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.42,
+            "ry": 0.76,
             "r": 0.085
           }
         ]
@@ -5895,8 +6228,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 24 话 · 旅馆阁楼的幽灵脚",
     "location": "温泉旅馆餐厅",
     "hook": "每晚十点整阁楼就响起沉重脚步声，吓得客人们纷纷退房！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -5970,8 +6303,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -5989,8 +6322,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -6009,7 +6342,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -6027,9 +6360,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.26,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       },
@@ -6041,9 +6374,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -6278,8 +6611,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -6292,8 +6625,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -6306,8 +6639,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.58,
+            "ry": 0.68,
             "r": 0.085
           }
         ]
@@ -6320,8 +6653,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
+            "rx": 0.68,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -6334,8 +6667,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.58,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -6496,8 +6829,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 26 话 · 神秘的温泉蛋调包",
     "location": "温泉旅馆后厨",
     "hook": "旅馆招牌金壳温泉蛋一敲开竟滚出一颗彩色玻璃弹珠！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -6571,8 +6904,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -6590,8 +6923,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -6610,7 +6943,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -6628,9 +6961,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -6642,9 +6975,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -6879,8 +7212,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -6893,8 +7226,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -6907,8 +7240,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.68,
             "r": 0.085
           }
         ]
@@ -6935,8 +7268,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -7186,9 +7519,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -7201,7 +7534,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.7,
+            "ry": 0.78,
             "r": 0.085
           }
         ]
@@ -7214,8 +7547,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.26,
-            "ry": 0.66,
+            "rx": 0.2,
+            "ry": 0.78,
             "r": 0.085
           }
         ]
@@ -7228,9 +7561,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.82,
+            "r": 0.056
           }
         ]
       }
@@ -7465,8 +7798,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -7479,8 +7812,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -7493,8 +7826,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -7507,8 +7840,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
+            "rx": 0.56,
+            "ry": 0.65,
             "r": 0.085
           }
         ]
@@ -7521,8 +7854,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -7758,8 +8091,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.1,
+            "ry": 0.72,
             "r": 0.085
           }
         ]
@@ -7772,8 +8105,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -7786,8 +8119,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.83,
+            "ry": 0.75,
             "r": 0.085
           }
         ]
@@ -7814,8 +8147,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.77,
+            "ry": 0.76,
             "r": 0.085
           }
         ]
@@ -8065,9 +8398,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.32,
+            "ry": 0.68,
+            "r": 0.056
           }
         ]
       },
@@ -8107,9 +8440,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.82,
+            "r": 0.056
           }
         ]
       }
@@ -8358,9 +8691,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -8400,9 +8733,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.82,
+            "r": 0.056
           }
         ]
       }
@@ -8562,8 +8895,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 33 话 · 旋转木马音乐盒哑",
     "location": "游乐园甜品亭",
     "hook": "旋转木马一启动就发出刺耳杂音，核心八音盒齿轮被塞进了异物！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -8637,8 +8970,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -8656,8 +8989,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -8676,7 +9009,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -8694,9 +9027,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -8708,9 +9041,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -8945,8 +9278,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -8959,8 +9292,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -8973,8 +9306,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.57,
+            "ry": 0.78,
             "r": 0.085
           }
         ]
@@ -9001,8 +9334,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -9252,9 +9585,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -9294,9 +9627,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.82,
+            "r": 0.056
           }
         ]
       }
@@ -9531,8 +9864,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.24,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -9545,8 +9878,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.44,
+            "ry": 0.76,
             "r": 0.085
           }
         ]
@@ -9559,8 +9892,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -9573,8 +9906,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
+            "rx": 0.14,
+            "ry": 0.72,
             "r": 0.085
           }
         ]
@@ -9587,8 +9920,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -9749,8 +10082,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 37 话 · 游乐园鬼屋假鬼失",
     "location": "游乐园鬼屋道具间",
     "hook": "鬼屋入口的「会说话南瓜灯」在闭园清点时连底座一起失踪！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -9824,8 +10157,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -9843,8 +10176,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -9863,7 +10196,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -9881,9 +10214,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -9895,9 +10228,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -10132,8 +10465,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -10146,8 +10479,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.44,
+            "ry": 0.66,
             "r": 0.085
           }
         ]
@@ -10160,8 +10493,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -10174,8 +10507,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.22,
-            "ry": 0.66,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -10188,8 +10521,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -10350,8 +10683,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 39 话 · 甜品邮轮的融化冰",
     "location": "海风邮轮餐厅",
     "hook": "宴会厅冷气明明开着 16 度，主桌上的天鹅冰雕却在半小时内化成了水！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -10425,8 +10758,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -10444,8 +10777,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.34,
+            "ry": 0.68,
             "r": 0.085
           },
           {
@@ -10463,8 +10796,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.56,
-            "ry": 0.61,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -10482,9 +10815,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.76,
+            "ry": 0.74,
+            "r": 0.056
           }
         ]
       },
@@ -10496,9 +10829,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -10747,9 +11080,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -10776,7 +11109,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.26,
-            "ry": 0.66,
+            "ry": 0.72,
             "r": 0.085
           }
         ]
@@ -10789,9 +11122,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.42,
+            "ry": 0.72,
+            "r": 0.056
           }
         ]
       }
@@ -10951,8 +11284,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 41 话 · 彩虹特快餐车失窃",
     "location": "彩虹号特快餐车",
     "hook": "列车穿过隧道熄灯 20 秒，餐车保险盒里的全车票款不翼而飞！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -11026,13 +11359,13 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.24,
+            "ry": 0.66,
             "r": 0.085
           },
           {
-            "rx": 0.13,
-            "ry": 0.9,
+            "rx": 0.24,
+            "ry": 0.66,
             "r": 0.08
           }
         ]
@@ -11045,8 +11378,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -11065,7 +11398,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -11083,9 +11416,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -11097,9 +11430,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -11334,8 +11667,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -11348,8 +11681,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -11362,8 +11695,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -11390,8 +11723,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.65,
             "r": 0.085
           }
         ]
@@ -11627,8 +11960,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -11641,8 +11974,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -11655,8 +11988,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -11683,8 +12016,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.54,
+            "ry": 0.66,
             "r": 0.085
           }
         ]
@@ -11934,9 +12267,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -11976,9 +12309,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.82,
+            "r": 0.056
           }
         ]
       }
@@ -12138,8 +12471,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 45 话 · 古堡晚宴的失声药",
     "location": "古堡宴会厨房",
     "hook": "晚宴领唱鹦鹉刚喝完润喉蜂蜜水就突然说不出话，杯里被加了怪料！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -12213,8 +12546,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -12232,8 +12565,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -12252,7 +12585,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -12270,9 +12603,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -12284,9 +12617,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -12521,8 +12854,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -12535,8 +12868,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -12549,8 +12882,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.66,
             "r": 0.085
           }
         ]
@@ -12577,8 +12910,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.66,
             "r": 0.085
           }
         ]
@@ -12828,9 +13161,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.26,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -12870,9 +13203,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.82,
+            "r": 0.056
           }
         ]
       }
@@ -13032,8 +13365,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 48 话 · 古堡地下酒窖的空",
     "location": "古堡地下食品库",
     "hook": "百年陈酿葡萄汁木桶封条完好无损，晃一晃里面竟然一滴不剩！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -13107,8 +13440,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -13126,8 +13459,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -13146,7 +13479,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -13164,9 +13497,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -13178,9 +13511,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -13415,8 +13748,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.74,
-            "ry": 0.75,
+            "rx": 0.44,
+            "ry": 0.85,
             "r": 0.085
           }
         ]
@@ -13429,9 +13762,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -13471,9 +13804,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.67,
+            "r": 0.056
           }
         ]
       }
@@ -13722,9 +14055,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -13736,8 +14069,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.56,
-            "ry": 0.7,
+            "rx": 0.62,
+            "ry": 0.83,
             "r": 0.085
           }
         ]
@@ -13750,8 +14083,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.26,
-            "ry": 0.66,
+            "rx": 0.18,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -13764,9 +14097,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.46,
+            "ry": 0.84,
+            "r": 0.056
           }
         ]
       }
@@ -14010,8 +14343,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.56,
+            "ry": 0.55,
             "r": 0.085
           }
         ]
@@ -14024,8 +14357,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -14038,8 +14371,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.64,
+            "ry": 0.85,
             "r": 0.085
           }
         ]
@@ -14066,8 +14399,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.83,
+            "ry": 0.62,
             "r": 0.085
           }
         ]
@@ -14238,8 +14571,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 52 话 · 真假呼噜宝大对决",
     "location": "胡萝卜面包屋大厅",
     "hook": "面包屋里竟同时站着两个「呼噜宝侦探」，两人都说对方是怪盗 U 假扮的！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -14322,8 +14655,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -14341,8 +14674,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -14361,7 +14694,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -14379,9 +14712,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -14393,9 +14726,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -14663,9 +14996,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -14705,9 +15038,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.68,
+            "r": 0.056
           }
         ]
       }
@@ -14961,8 +15294,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.32,
+            "ry": 0.66,
             "r": 0.085
           }
         ]
@@ -14975,8 +15308,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -14989,8 +15322,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.66,
             "r": 0.085
           }
         ]
@@ -15017,8 +15350,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.66,
             "r": 0.085
           }
         ]
@@ -15189,8 +15522,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 55 话 · 甜品王国大停电调",
     "location": "胡萝卜甜品博览馆",
     "hook": "全国甜品博览会开幕式上，巨型黄金蛋糕雕像在熄灯 10 秒后变成泡沫模型！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -15273,8 +15606,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -15292,8 +15625,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -15312,7 +15645,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -15330,9 +15663,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -15344,9 +15677,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -15600,8 +15933,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -15614,8 +15947,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.26,
+            "ry": 0.58,
             "r": 0.085
           }
         ]
@@ -15628,8 +15961,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.57,
+            "ry": 0.62,
             "r": 0.085
           }
         ]
@@ -15656,8 +15989,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -15926,9 +16259,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -15968,9 +16301,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.82,
+            "r": 0.056
           }
         ]
       }
@@ -16224,8 +16557,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.53,
-            "ry": 0.57,
+            "rx": 0.28,
+            "ry": 0.68,
             "r": 0.085
           }
         ]
@@ -16238,8 +16571,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.8,
-            "ry": 0.34,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           }
         ]
@@ -16252,8 +16585,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.6,
+            "rx": 0.56,
+            "ry": 0.68,
             "r": 0.085
           }
         ]
@@ -16280,8 +16613,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.38,
-            "ry": 0.44,
+            "rx": 0.68,
+            "ry": 0.81,
             "r": 0.085
           }
         ]
@@ -16550,9 +16883,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.88,
-            "ry": 0.82,
-            "r": 0.085
+            "rx": 0.3,
+            "ry": 0.79,
+            "r": 0.056
           }
         ]
       },
@@ -16578,8 +16911,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.26,
-            "ry": 0.66,
+            "rx": 0.16,
+            "ry": 0.82,
             "r": 0.085
           }
         ]
@@ -16592,9 +16925,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.44,
-            "ry": 0.5,
-            "r": 0.085
+            "rx": 0.38,
+            "ry": 0.68,
+            "r": 0.056
           }
         ]
       }
@@ -16764,8 +17097,8 @@ export const EPISODES: EpisodeDef[] = [
     "shortTitle": "第 60 话 · 第60话大结局·",
     "location": "绿叶镇幸福胡萝卜塔",
     "hook": "全 60 话终极决战！怪盗 U 集齐前五季机关，势要在今夜夺走「黄金幸福胡萝卜」！",
-    "mainScene": "bakery",
-    "investigateScene": "bakery",
+    "mainScene": "bakery_clean",
+    "investigateScene": "bakery_clean",
     "introBeats": [
       {
         "speaker": "小熊布朗",
@@ -16848,8 +17181,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.19,
-            "ry": 0.79,
+            "rx": 0.28,
+            "ry": 0.82,
             "r": 0.085
           },
           {
@@ -16867,8 +17200,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": false,
         "hitboxes": [
           {
-            "rx": 0.36,
-            "ry": 0.56,
+            "rx": 0.42,
+            "ry": 0.84,
             "r": 0.085
           },
           {
@@ -16887,7 +17220,7 @@ export const EPISODES: EpisodeDef[] = [
         "hitboxes": [
           {
             "rx": 0.56,
-            "ry": 0.61,
+            "ry": 0.83,
             "r": 0.085
           },
           {
@@ -16905,9 +17238,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.78,
-            "ry": 0.44,
-            "r": 0.085
+            "rx": 0.36,
+            "ry": 0.62,
+            "r": 0.056
           }
         ]
       },
@@ -16919,9 +17252,9 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.85,
-            "ry": 0.74,
-            "r": 0.085
+            "rx": 0.47,
+            "ry": 0.65,
+            "r": 0.056
           }
         ]
       }
@@ -17082,5 +17415,6 @@ export const EPISODES: EpisodeDef[] = [
     ],
     "puzzleType": "safe_dial",
     "puzzleTitle": "齿轮转盘校准 (Lv.6)"
-  }
+  },
+  ...buildExtendedEpisodes([...BLUEPRINTS_S07_S18, ...BLUEPRINTS_S19_S30])
 ];

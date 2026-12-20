@@ -11,3 +11,21 @@ profiles/
 
 # Local WeChat DevTools private overrides (AppID, etc.)
 project.private.config.json
+
+# Secrets, credentials, and private environment files (NEVER commit!)
+.env
+.env.*
+*.env
+*.key
+*.pem
+*.p12
+*.secret
+*secret*.json
+*credential*.json
+cos.config.local.*
+private/
+.cos_upload_cache.json
+
+# Remote COS asset bundles (100MB+ binary scenes & generated voice MP3s)
+remote_bundles/
+

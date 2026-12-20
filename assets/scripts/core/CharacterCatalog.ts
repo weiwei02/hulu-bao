@@ -217,6 +217,70 @@ export const CHARACTER_CATALOG: CharacterProfile[] = [
     "sprite": "char_police",
     "badge": "#C8A438",
     "trait": "沉稳威严、负责发布高危案件通缉与嘉奖"
+  },
+  {
+    "id": "npc_polar_bear",
+    "name": "北极熊冰雕师",
+    "role": "雪山冰雕节主师",
+    "sprite": "char_baker",
+    "badge": "#6BAED6",
+    "trait": "力大心细、随身带冰凿与保温手套、对冰块纹路了如指掌"
+  },
+  {
+    "id": "npc_sloth",
+    "name": "树懒茶农",
+    "role": "竹林茶庄庄主",
+    "sprite": "char_brown",
+    "badge": "#6E9F68",
+    "trait": "说话慢条斯理、熟悉每批茶叶的烘焙火候与茶仓湿度"
+  },
+  {
+    "id": "npc_firefly",
+    "name": "萤火虫灯光师",
+    "role": "电影片场灯光总监",
+    "sprite": "char_apprentice",
+    "badge": "#E8C547",
+    "trait": "腰间挂满滤光片与测光表、对光影角度极其敏感"
+  },
+  {
+    "id": "npc_camel",
+    "name": "骆驼沙海向导",
+    "role": "沙漠绿洲向导",
+    "sprite": "char_brown",
+    "badge": "#C9985A",
+    "trait": "熟悉星辰方位与绿洲水源、背包里总备着铜质指南针"
+  },
+  {
+    "id": "npc_octopus",
+    "name": "章鱼海洋研究员",
+    "role": "科考船首席研究员",
+    "sprite": "char_police",
+    "badge": "#3C7D9B",
+    "trait": "能同时操作多台声呐与采样仪、记录本字迹工整"
+  },
+  {
+    "id": "npc_elk",
+    "name": "麋鹿雪山护林员",
+    "role": "森林与动物保育员",
+    "sprite": "char_police",
+    "badge": "#7B6B4F",
+    "trait": "脚穿防滑雪鞋、熟悉每条巡山路线与野生动物足迹"
+  },
+  {
+    "id": "npc_chameleon",
+    "name": "变色龙电影导演",
+    "role": "影视片场与马戏导演",
+    "sprite": "char_thief",
+    "badge": "#6B8E5C",
+    "trait": "爱戴贝雷帽拿场记板、擅长色彩伪装与镜头调度"
+  },
+  {
+    "id": "npc_mouse",
+    "name": "小白鼠实验员",
+    "role": "创客工坊与生态员",
+    "sprite": "char_apprentice",
+    "badge": "#8E9AAF",
+    "trait": "戴护目镜穿白大褂、擅长记录电路与温控实验数据"
   }
 ];
 
