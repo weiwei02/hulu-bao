@@ -92,8 +92,8 @@ export class HuluBaoApp extends Component {
   private bgRemoteStatus: 'local' | 'loading' | 'loaded' | 'failed' = 'local';
   private devInfoLabel: Label | null = null;
   private puzzleRefs: PuzzleLiveRefs | null = null;
-  // Developer Reading & Visual QA Mode (set DEV_READING_ENABLED = false before production release)
-  private readonly DEV_READING_ENABLED = true;
+  // Developer Reading & Visual QA Mode (MUST be false for production / WeChat Mini Game release builds; see AGENTS.md)
+  private readonly DEV_READING_ENABLED = false;
   private devReadingMode = false;
   private devShowHitboxDebug = true;
   private magnifierActive = false;

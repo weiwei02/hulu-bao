@@ -24,14 +24,9 @@ from PIL import Image
 
 
 DEFAULT_ENV_CANDIDATES = [
-    ".env.local",
-    ".env",
     str(Path.home() / ".config" / "hulu-bao" / "cos.env"),
-    "/data/knot-work/.env",
 ]
-DEFAULT_BUCKET = "wey-public-1314892387"
 DEFAULT_REGION = "ap-chongqing"
-DEFAULT_PREFIX = "private/hulu-bao"
 UPLOAD_CACHE_FILE = ".cos_upload_cache.json"
 
 
@@ -159,11 +154,11 @@ def collect_assets(root: Path, voice_only: bool = False, subpath: str = "") -> L
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compress and incrementally upload HuluBao assets to Tencent Cloud COS")
-    parser.add_argument("--env", default="", help="Path to .env file")
+    parser.add_argument("--env", default="", help="Path to user-level cos.env file")
     parser.add_argument("--root", default=".", help="Project root directory")
-    parser.add_argument("--bucket", default=DEFAULT_BUCKET)
-    parser.add_argument("--region", default=DEFAULT_REGION)
-    parser.add_argument("--prefix", default=DEFAULT_PREFIX)
+    parser.add_argument("--bucket", default="", help="COS bucket (defaults to COS_BUCKET in cos.env)")
+    parser.add_argument("--region", default="", help="COS region (defaults to COS_REGION in cos.env)")
+    parser.add_argument("--prefix", default="", help="COS prefix (defaults to COS_PREFIX in cos.env)")
     parser.add_argument("--jpg-quality", type=int, default=78)
     parser.add_argument("--max-char-height", type=int, default=512)
     parser.add_argument("--voice-only", action="store_true", help="Only scan and upload audio/voice/** (including shared/ and h/)")
@@ -216,11 +211,17 @@ def main() -> None:
             continue
         payloads.append((rel_key, data, content_type, digest))
 
+    env_path = resolve_env_path(args.env, root)
+    env = load_env(env_path)
+    bucket = args.bucket or env.get("COS_BUCKET") or os.environ.get("COS_BUCKET") or ""
+    region = args.region or env.get("COS_REGION") or os.environ.get("COS_REGION") or DEFAULT_REGION
+    prefix = (args.prefix or env.get("COS_PREFIX") or os.environ.get("COS_PREFIX") or "").strip("/")
+
     if not args.voice_only and not args.subpath:
         manifest_json = json.dumps(
             {
                 "version": "v2",
-                "prefix": args.prefix.strip("/"),
+                "prefix": prefix,
                 "assets": manifest_entries,
             },
             ensure_ascii=False,
@@ -245,27 +246,24 @@ def main() -> None:
         print("Everything is already up-to-date on COS.")
         return
 
-    env_path = resolve_env_path(args.env, root)
-    env = load_env(env_path)
     secret_id = env.get("TENCENTCLOUD_SECRET_ID") or env.get("COS_SECRET_ID") or os.environ.get("TENCENTCLOUD_SECRET_ID") or os.environ.get("COS_SECRET_ID")
     secret_key = env.get("TENCENTCLOUD_SECRET_KEY") or env.get("COS_SECRET_KEY") or os.environ.get("TENCENTCLOUD_SECRET_KEY") or os.environ.get("COS_SECRET_KEY")
-    if not secret_id or not secret_key:
+    if not secret_id or not secret_key or not bucket or not prefix:
         raise SystemExit(
-            f"Missing COS credentials. Checked {env_path} and env vars "
-            "(TENCENTCLOUD_SECRET_ID/COS_SECRET_ID, TENCENTCLOUD_SECRET_KEY/COS_SECRET_KEY)."
+            f"Missing COS config/credentials. Checked {env_path} and env vars "
+            "(COS_SECRET_ID, COS_SECRET_KEY, COS_BUCKET, COS_PREFIX)."
         )
 
     from qcloud_cos import CosConfig, CosS3Client
 
-    client = CosS3Client(CosConfig(Region=args.region, SecretId=secret_id, SecretKey=secret_key))
-    prefix = args.prefix.strip("/")
+    client = CosS3Client(CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key))
     workers = max(1, min(args.workers, len(payloads)))
 
     def upload_one(item: Tuple[str, bytes, str, str]) -> Tuple[str, str, int]:
         rel_key, data, content_type, digest = item
         cos_key = f"{prefix}/{rel_key}"
         client.put_object(
-            Bucket=args.bucket,
+            Bucket=bucket,
             Body=data,
             Key=cos_key,
             ContentType=content_type,
@@ -285,7 +283,7 @@ def main() -> None:
                 print(f"[UPLOADED] {done}/{len(payloads)} latest={prefix}/{rel_key} ({size/1024:.1f} KB)")
 
     save_upload_cache(root, upload_cache)
-    print(f"\nDone! Uploaded {len(payloads)} changed objects to {args.bucket}/{prefix}/ in {args.region}.")
+    print(f"\nDone! Uploaded {len(payloads)} changed objects to {bucket}/{prefix}/ in {region}.")
 
 
 if __name__ == "__main__":

@@ -125,5 +125,8 @@
 
 ## 9. 工程与安全卫生规范
 
+- **正式包必须关闭开发阅读模式（`DEV_READING_ENABLED`）**：
+  - 「开发阅读模式 / 视觉 QA 调试工具栏」（含大厅 `HubDevReadingBtn`、选集页 `DevReadingModeBtn`、热区调试框与跳转工具栏）统一由 `assets/scripts/HuluBaoApp.ts` 中的开关变量 `DEV_READING_ENABLED` 控制。
+  - **默认值与发版红线**：仓库主干与所有微信小游戏正式包、预览/提审包中必须保持 `private readonly DEV_READING_ENABLED = false;`。本地开发或逐话目检时可临时改为 `true`，但**严禁提交或带入正式构建产物**；每次打正式包前必须确认该变量为 `false` 并重新执行 Cocos → `wechatgame` 构建。
 - **严禁提交真实微信 AppID**：`project.config.json` 与 `settings/v2/packages/builder.json` 必须保持 `"touristappid"`，真实 AppID 仅存于已加入 `.gitignore` 的本地覆盖文件（如 `project.private.config.json`）。
 - **工具链约定**：在 macOS 本机联调 Cocos Creator 3.8.3 时，优先通过本机 Cocos MCP（`funplay-cocos-mcp`）执行脚本刷新、场景校验与实机测试。

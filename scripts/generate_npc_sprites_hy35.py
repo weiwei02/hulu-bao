@@ -100,8 +100,8 @@ NPC_PROMPTS = [
 
 def load_tokenhub_key() -> str:
     for path in (
-        "/Users/wangweiwei/.config/hulu-bao/tokenhub.env",
-        "/Users/wangweiwei/.config/tokenhub.env",
+        Path.home() / ".config" / "hulu-bao" / "tokenhub.env",
+        Path.home() / ".config" / "tokenhub.env",
     ):
         if os.path.exists(path):
             with open(path, "r", encoding="utf-8") as f:
@@ -308,7 +308,7 @@ def generate_one(api_key: str, out_dir: Path, key: str, cn_name: str, desc: str,
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--concurrency", type=int, default=4)
-    parser.add_argument("--out-dir", default="/Users/wangweiwei/Documents/work/hulu-bao/remote_bundles/characters")
+    parser.add_argument("--out-dir", default=str(Path(__file__).resolve().parent.parent / "remote_bundles" / "characters"))
     parser.add_argument("--only", type=str, default="", help="Comma-separated npc keys")
     parser.add_argument("--mode", type=str, default="single_non_realistic", choices=["single_non_realistic", "transparent_normal"])
     parser.add_argument("--force", action="store_true")

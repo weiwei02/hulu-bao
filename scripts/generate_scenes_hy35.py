@@ -70,8 +70,8 @@ SCENE_PROMPTS = {
 
 def load_tokenhub_key():
     for path in [
-        '/Users/wangweiwei/.config/hulu-bao/tokenhub.env',
-        '/Users/wangweiwei/.config/tokenhub.env',
+        Path.home() / '.config' / 'hulu-bao' / 'tokenhub.env',
+        Path.home() / '.config' / 'tokenhub.env',
     ]:
         if os.path.exists(path):
             with open(path, 'r', encoding='utf-8') as f:
@@ -160,7 +160,7 @@ def generate_one(api_key, out_dir, ep_id, filename, desc, max_retries=2):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--concurrency', type=int, default=5)
-    parser.add_argument('--out-dir', default='/Users/wangweiwei/Documents/work/hulu-bao/remote_bundles/scenes')
+    parser.add_argument('--out-dir', default=str(Path(__file__).resolve().parent.parent / 'remote_bundles' / 'scenes'))
     parser.add_argument('--only', type=str, default='', help='Comma-separated episode IDs')
     args = parser.parse_args()
 

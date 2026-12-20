@@ -1,17 +1,7 @@
 import { assetManager, ImageAsset, SpriteFrame, Texture2D } from 'cc';
+import { COS_CONFIG } from '../config/cos.config.local';
 
-/**
- * 腾讯云 COS 远端资源包配置
- * 注意：域名与路径通过字段拼接，便于环境切换与微信小程序 downloadFile 合法域名管理
- */
-export const COS_CONFIG = {
-    protocol: 'https',
-    bucket: 'wey-public-1314892387',
-    region: 'ap-chongqing',
-    domainSuffix: 'myqcloud.com',
-    prefix: 'private/hulu-bao',
-    version: 'v5',
-};
+export { COS_CONFIG };
 
 export function getRemoteBaseUrl(): string {
     const host = `${COS_CONFIG.bucket}.cos.${COS_CONFIG.region}.${COS_CONFIG.domainSuffix}`;

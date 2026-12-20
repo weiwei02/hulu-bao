@@ -9,15 +9,12 @@ from pathlib import Path
 
 from qcloud_cos import CosConfig, CosS3Client
 
-BUCKET = "wey-public-1314892387"
-REGION = "ap-chongqing"
-PREFIX = "private/hulu-bao"
 VERSION = "v4"
-BASE_DIR = Path("/Users/wangweiwei/Documents/work/hulu-bao/remote_bundles")
+BASE_DIR = Path(__file__).resolve().parent.parent / "remote_bundles"
 
 
 def load_cos_env():
-    env_path = Path("/Users/wangweiwei/.config/hulu-bao/cos.env")
+    env_path = Path.home() / ".config" / "hulu-bao" / "cos.env"
     vals = {}
     if env_path.exists():
         for line in env_path.read_text(encoding="utf-8").splitlines():
@@ -26,21 +23,24 @@ def load_cos_env():
                 continue
             k, v = line.split("=", 1)
             vals[k.strip()] = v.strip().strip('"').strip("'")
-    sid = vals.get("COS_SECRET_ID") or vals.get("TENCENTCLOUD_SECRET_ID") or os.environ.get("TENCENTCLOUD_SECRET_ID")
-    skey = vals.get("COS_SECRET_KEY") or vals.get("TENCENTCLOUD_SECRET_KEY") or os.environ.get("TENCENTCLOUD_SECRET_KEY")
-    if not sid or not skey:
-        raise RuntimeError("Missing COS credentials in ~/.config/hulu-bao/cos.env")
-    return sid, skey
+    sid = vals.get("COS_SECRET_ID") or vals.get("TENCENTCLOUD_SECRET_ID") or os.environ.get("COS_SECRET_ID") or os.environ.get("TENCENTCLOUD_SECRET_ID")
+    skey = vals.get("COS_SECRET_KEY") or vals.get("TENCENTCLOUD_SECRET_KEY") or os.environ.get("COS_SECRET_KEY") or os.environ.get("TENCENTCLOUD_SECRET_KEY")
+    bucket = vals.get("COS_BUCKET") or os.environ.get("COS_BUCKET")
+    region = vals.get("COS_REGION") or os.environ.get("COS_REGION") or "ap-chongqing"
+    prefix = (vals.get("COS_PREFIX") or os.environ.get("COS_PREFIX") or "").strip("/")
+    if not sid or not skey or not bucket or not prefix:
+        raise RuntimeError("Missing COS_SECRET_ID/COS_SECRET_KEY/COS_BUCKET/COS_PREFIX in ~/.config/hulu-bao/cos.env or env")
+    return sid, skey, bucket, region, prefix
 
 
 def sha256_short(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 
-def upload_file(client: CosS3Client, local_path: Path, cos_key: str, content_type: str, cache_control: str):
+def upload_file(client: CosS3Client, bucket: str, local_path: Path, cos_key: str, content_type: str, cache_control: str):
     with open(local_path, "rb") as f:
         client.put_object(
-            Bucket=BUCKET,
+            Bucket=bucket,
             Body=f,
             Key=cos_key,
             ContentType=content_type,
@@ -50,8 +50,8 @@ def upload_file(client: CosS3Client, local_path: Path, cos_key: str, content_typ
 
 
 def main():
-    sid, skey = load_cos_env()
-    cfg = CosConfig(Region=REGION, SecretId=sid, SecretKey=skey)
+    sid, skey, bucket, region, prefix = load_cos_env()
+    cfg = CosConfig(Region=region, SecretId=sid, SecretKey=skey)
     client = CosS3Client(cfg)
 
     scenes_dir = BASE_DIR / "scenes"
@@ -60,7 +60,7 @@ def main():
         print("No stage_*.jpg files found.")
         sys.exit(1)
 
-    print(f"Uploading {len(stage_files)} stage scenes to {BUCKET}/{PREFIX}/scenes/...", flush=True)
+    print(f"Uploading {len(stage_files)} stage scenes to {bucket}/{prefix}/scenes/...", flush=True)
     uploaded = 0
     failed = []
     stage_entries = {}
@@ -70,8 +70,9 @@ def main():
             ex.submit(
                 upload_file,
                 client,
+                bucket,
                 p,
-                f"{PREFIX}/scenes/{p.name}",
+                f"{prefix}/scenes/{p.name}",
                 "image/jpeg",
                 "public, max-age=31536000, immutable",
             ): p
@@ -96,7 +97,7 @@ def main():
     manifest["version"] = VERSION
     manifest["stage_scenes"] = dict(sorted(stage_entries.items()))
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    upload_file(client, manifest_path, f"{PREFIX}/scenes/manifest.json", "application/json", "public, max-age=300")
+    upload_file(client, bucket, manifest_path, f"{prefix}/scenes/manifest.json", "application/json", "public, max-age=300")
 
     print(f"DONE uploaded={uploaded} failed={len(failed)} version={VERSION}", flush=True)
     if failed:

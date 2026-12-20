@@ -56,8 +56,8 @@ SEASON_SCENE_PROMPTS = {
 
 def load_tokenhub_key() -> str:
     for p in (
-        "/Users/wangweiwei/.config/hulu-bao/tokenhub.env",
-        "/Users/wangweiwei/.config/tokenhub.env",
+        Path.home() / ".config" / "hulu-bao" / "tokenhub.env",
+        Path.home() / ".config" / "tokenhub.env",
     ):
         if os.path.exists(p):
             with open(p, "r", encoding="utf-8") as f:
@@ -149,7 +149,7 @@ def generate_one(api_key: str, out_dir: Path, season_id: int, filename: str, des
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--concurrency", type=int, default=5)
-    parser.add_argument("--out-dir", default="/Users/wangweiwei/Documents/work/hulu-bao/remote_bundles/scenes")
+    parser.add_argument("--out-dir", default=str(Path(__file__).resolve().parent.parent / "remote_bundles" / "scenes"))
     parser.add_argument("--only", type=str, default="", help="Comma-separated season numbers, e.g. 7,8,9")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
