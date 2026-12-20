@@ -33,6 +33,6 @@ export const COS_CONFIG: CosRemoteConfig = {
     version: 'v5',
     characterSource: 'local',
     customCharacterPath: 'characters_custom',
-    heroDisplayName: '橘宝侦探',
+    heroDisplayName: '呼噜宝侦探',
     sidekickDisplayName: '橡果小熊',
 };
