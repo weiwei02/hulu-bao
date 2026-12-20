@@ -8,11 +8,17 @@ export interface CosRemoteConfig {
     prefix: string;
     version: string;
     /**
-     * Controls which main cast character sprites are rendered:
+     * Global default source for character sprites:
      * - 'local': use built-in open-source original character sprites (default for GitHub)
-     * - 'cos': load custom main cast overrides on demand from COS (falls back to 'local' if unavailable)
+     * - 'cos': load custom character overrides on demand from COS (falls back to 'local' if unavailable)
      */
     characterSource: CharacterSourceMode;
+    /**
+     * Optional per-character source overrides (takes precedence over `characterSource`).
+     * Supports main cast keys (e.g. 'char_pupu', 'char_brown', 'char_baker', 'char_apprentice',
+     * 'char_police', 'char_thief') as well as NPC keys (e.g. 'npc_fox').
+     */
+    characterSources?: Partial<Record<string, CharacterSourceMode>>;
     /** Relative directory under `{prefix}/` on COS containing custom main cast PNGs */
     customCharacterPath?: string;
     /** Optional protagonist display name override */
@@ -32,6 +38,14 @@ export const COS_CONFIG: CosRemoteConfig = {
     prefix: 'your-prefix',
     version: 'v5',
     characterSource: 'local',
+    characterSources: {
+        // char_pupu: 'local',
+        // char_brown: 'local',
+        // char_baker: 'local',
+        // char_apprentice: 'local',
+        // char_police: 'local',
+        // char_thief: 'local',
+    },
     customCharacterPath: 'characters_custom',
     heroDisplayName: '呼噜宝侦探',
     sidekickDisplayName: '橡果小熊',

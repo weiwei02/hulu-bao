@@ -236,15 +236,16 @@ export class HuluBaoApp extends Component {
   }
 
   /**
-   * When local `cos.config.local.ts` sets `characterSource: 'cos'`,
-   * fetch custom main cast sprites from COS on demand and swap them in place.
-   * Built-in open-source sprites remain loaded as instant offline fallback.
+   * When local `cos.config.local.ts` sets `characterSource: 'cos'` or overrides specific
+   * characters via `characterSources`, fetch those custom sprites from COS on demand and
+   * swap them in place. Built-in open-source sprites remain loaded as instant offline fallback.
    */
   private overrideMainCastFromCosIfEnabled(charKeys: CharacterSpriteKey[]) {
-    if (!remoteAssets.shouldUseRemoteMainCast()) return;
+    const remoteKeys = charKeys.filter((k) => remoteAssets.shouldUseRemoteCharacter(k));
+    if (remoteKeys.length === 0) return;
     let updated = false;
-    let pending = charKeys.length;
-    for (const key of charKeys) {
+    let pending = remoteKeys.length;
+    for (const key of remoteKeys) {
       remoteAssets.loadCustomMainCastSprite(key).then((sf) => {
         if (remoteAssets.isUsableFrame(sf)) {
           this.frames[key] = sf;

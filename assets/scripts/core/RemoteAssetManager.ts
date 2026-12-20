@@ -476,14 +476,37 @@ class RemoteAssetManager {
         return this.loadSpriteFrame(meta.path, meta.ext);
     }
 
-    /** 是否按需启用 COS 上的自定义主角立绘（由本地 cos.config.local.ts 控制） */
+    /**
+     * 解析某个角色的实际来源：优先读取 `COS_CONFIG.characterSources[key]`，
+     * 其次回退到全局默认 `COS_CONFIG.characterSource`。
+     */
+    public resolveCharacterSource(key: string): 'local' | 'cos' {
+        const canonical = resolveCanonicalCharKey(key);
+        const perChar = COS_CONFIG.characterSources;
+        if (perChar) {
+            if (perChar[key]) return perChar[key]!;
+            if (canonical && perChar[canonical]) return perChar[canonical]!;
+        }
+        return COS_CONFIG.characterSource;
+    }
+
+    /** 指定角色是否应从 COS 按需加载（需要配置 bucket 与 prefix） */
+    public shouldUseRemoteCharacter(key: string): boolean {
+        return this.resolveCharacterSource(key) === 'cos' && Boolean(COS_CONFIG.bucket) && Boolean(COS_CONFIG.prefix);
+    }
+
+    /** 是否存在任意需要从 COS 覆盖的主角立绘（兼容旧调用） */
     public shouldUseRemoteMainCast(): boolean {
-        return COS_CONFIG.characterSource === 'cos' && Boolean(COS_CONFIG.bucket) && Boolean(COS_CONFIG.prefix);
+        if (!COS_CONFIG.bucket || !COS_CONFIG.prefix) return false;
+        if (COS_CONFIG.characterSource === 'cos') return true;
+        const perChar = COS_CONFIG.characterSources;
+        if (!perChar) return false;
+        return Object.values(perChar).some((mode) => mode === 'cos');
     }
 
     /** 按需下载 COS 自定义主角立绘（用于覆盖本地开源默认立绘，失败时静默回退本地） */
     public loadCustomMainCastSprite(key: string): Promise<SpriteFrame | null> {
-        if (!this.shouldUseRemoteMainCast()) {
+        if (!this.shouldUseRemoteCharacter(key)) {
             return Promise.resolve(null);
         }
         const dir = (COS_CONFIG.customCharacterPath || 'characters_custom').replace(/^\/+|\/+$/g, '');
@@ -497,8 +520,14 @@ class RemoteAssetManager {
         return this.loadSpriteFrame(meta.path, meta.ext);
     }
 
-    /** 按需下载高频 NPC 漫画立绘（自动归一化别名并共享缓存） */
+    /** 按需下载高频 NPC 漫画立绘（支持通过 characterSources 单独切回 local 矢量兜底） */
     public loadRemoteNpc(key: string): Promise<SpriteFrame | null> {
+        if (!this.shouldUseRemoteCharacter(key) && COS_CONFIG.characterSources) {
+            const canonical = resolveCanonicalCharKey(key);
+            if (COS_CONFIG.characterSources[key] === 'local' || COS_CONFIG.characterSources[canonical] === 'local') {
+                return Promise.resolve(null);
+            }
+        }
         const rel = resolveNpcRemotePath(key);
         if (!rel) return Promise.resolve(null);
         return this.loadSpriteFrame(rel, '.png');
