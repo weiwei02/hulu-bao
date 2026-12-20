@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/images/char_pupu.png" alt="呼噜宝侦探 Logo" width="140" />
+<img src="assets/resources/images/char_pupu.png" alt="呼噜宝侦探 Logo" width="140" />
 
 # 呼噜宝侦探 (`hulu-bao`)
 
@@ -11,7 +11,7 @@
 
 《呼噜宝侦探》是一款融合短篇漫画分镜与本格推理的微信小游戏，面向 8–12 岁小学生玩家。玩家将与呼噜宝、小熊布朗一同走过 **漫画开场 → 交叉问询 → 现场搜证 → 排除法推理 → 当面对质 → 益智脑力机关** 六大探案环节，通过真实科学常识与严密逻辑一步步揭开谜底。
 
-> **画面说明**：以下展示均为仓库内真实美术原画、场景底图与 UI 背景素材（来源：`assets/images/` 与 `remote_bundles/scenes/`）。带有实时 HUD、气泡与交互热区的**实机运行截图**待在 Cocos Creator / 微信开发者工具中补采至 `docs/assets/` 后替换或并列展示。
+> **画面说明**：以下展示均为仓库内真实美术原画、场景底图与 UI 背景素材（来源：`assets/resources/images/` 与 `remote_bundles/scenes/`）。带有实时 HUD、气泡与交互热区的**实机运行截图**待在 Cocos Creator / 微信开发者工具中补采至 `docs/assets/` 后替换或并列展示。
 
 ## 游戏画面与核心流程预览
 
@@ -30,11 +30,11 @@
 | <img src="remote_bundles/scenes/stage_contra_night_spotlight.jpg" alt="夜间对质舞台" width="280" /> | <img src="remote_bundles/scenes/stage_maze_harbor_dock.jpg" alt="海风港湾追捕" width="280" /> | <img src="remote_bundles/scenes/ui_result_win.jpg" alt="破案胜利结算" width="280" /> |
 | 3 轮单证出示对质，拆穿谎言 | 终局益智追捕与多玩法机关 | 推理分 + 益智分双维结算 |
 
-## 核心主角立绘（`assets/images/`）
+## 核心主角立绘（`assets/resources/images/`）
 
-| 呼噜宝 | 小熊布朗 | 汪汪警官 | 怪盗 U | 斗牛犬老板 | 见习助手豆豆 |
+| 呼噜宝侦探 | 小熊布朗 | 汪汪警官 | 怪盗 U | 斗牛犬老板 | 见习助手豆豆 |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="assets/images/char_pupu.png" alt="呼噜宝" width="90" /> | <img src="assets/images/char_brown.png" alt="小熊布朗" width="90" /> | <img src="assets/images/char_police.png" alt="汪汪警官" width="90" /> | <img src="assets/images/char_thief.png" alt="怪盗 U" width="90" /> | <img src="assets/images/char_baker.png" alt="斗牛犬老板" width="90" /> | <img src="assets/images/char_apprentice.png" alt="见习助手豆豆" width="90" /> |
+| <img src="assets/resources/images/char_pupu.png" alt="呼噜宝侦探" width="90" /> | <img src="assets/resources/images/char_brown.png" alt="小熊布朗" width="90" /> | <img src="assets/resources/images/char_police.png" alt="汪汪警官" width="90" /> | <img src="assets/resources/images/char_thief.png" alt="怪盗 U" width="90" /> | <img src="assets/resources/images/char_baker.png" alt="斗牛犬老板" width="90" /> | <img src="assets/resources/images/char_apprentice.png" alt="见习助手豆豆" width="90" /> |
 
 除 6 位核心主角原画 PNG 外，项目还在 `remote_bundles/characters/` 中收录了 20+ 位配角立绘，并在 `assets/scripts/vector/VectorCharacter.ts` 中提供绘本风矢量角色绘制方案。
 
@@ -52,8 +52,8 @@
 hulu-bao/
 ├── assets/
 │   ├── bundles/                 # Cocos 分包（ep02–ep06、核心包）
-│   ├── images/                  # 6 位主角原画 PNG 与 4 张核心底图
-│   ├── resources/               # 内置资源
+│   ├── images/                  # 同步副本（主运行立绘以 resources/images/ 为准）
+│   ├── resources/               # 内置运行时资源（含 6 位默认开源主角立绘）
 │   ├── scenes/                  # 主场景文件
 │   └── scripts/
 │       ├── HuluBaoApp.ts        # 游戏主入口与流程控制
