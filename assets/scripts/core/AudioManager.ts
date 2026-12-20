@@ -1,8 +1,7 @@
 import { assetManager, AudioClip, AudioSource, Node, input, Input, sys } from 'cc';
 import { getRemoteBaseUrl, COS_CONFIG } from './RemoteAssetManager';
+import type { VoiceRole, SharedVoiceKey } from './VoiceCatalog';
 import {
-  VoiceRole,
-  SharedVoiceKey,
   SHARED_VOICE_POOL,
   SHARED_VOICE_KEYS,
   normalizeVoiceText,
@@ -12,7 +11,8 @@ import {
   buildLegacyVoicePath,
 } from './VoiceCatalog';
 
-export { VoiceRole, SharedVoiceKey, SHARED_VOICE_POOL, hashVoiceText };
+export type { VoiceRole, SharedVoiceKey };
+export { SHARED_VOICE_POOL, hashVoiceText };
 
 export type SfxKey =
   | 'tap'
