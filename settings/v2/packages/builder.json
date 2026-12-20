@@ -15,7 +15,7 @@
     "wechatgame": {
       "appid": "touristappid",
       "orientation": "landscape",
-      "separateEngine": false,
+      "separateEngine": true,
       "wasm": "wasm",
       "enabelWebGL2": "off"
     }
