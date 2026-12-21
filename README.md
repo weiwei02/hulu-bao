@@ -203,12 +203,6 @@ bash scripts/build-wechat.sh
   - [docs/stories/PLANS_S07_S18.md](docs/stories/PLANS_S07_S18.md)
   - [docs/stories/PLANS_S19_S30.md](docs/stories/PLANS_S19_S30.md)
 
-## 当前待办与实机截图补充
-
-- **实机运行截图**：`docs/assets/` 当前为空；建议在 Cocos Creator / 微信开发者工具运行后，补采 4–6 张带真实 UI、对话气泡、热区放大镜与益智机关的截图（建议命名：`shot_01_office.png`、`shot_02_story.png`、`shot_03_investigate.png`、`shot_04_deduce.png`、`shot_05_confront.png`、`shot_06_puzzle.png`），放入 `docs/assets/` 并替换上方底图预览。
-- **已知图文审计待修复项**：见 [docs/qa_audit_report.md](docs/qa_audit_report.md)（包括 15 话污染厨房图切换、部分热区坐标避让立绘以及第 7–60 话矢量道具补齐）。
-- **剧本进度**：`EP01`–`EP90` 已完稿，后续 `EP91`–`EP300` 按季推进。
-
 ## 安全与隐私规范
 
 - `project.config.json` 中必须保持 `"appid": "touristappid"`，**严禁提交真实微信 AppID、COS 密钥或任何私有凭证**。

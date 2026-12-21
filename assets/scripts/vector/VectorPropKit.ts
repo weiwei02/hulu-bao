@@ -822,9 +822,9 @@ export function resolveVectorPropFromLabel(label: string): VectorPropId {
   if (/油滴|水渍|油渍|颜料|薯泥|漆|擦痕|滴痕|蜡/.test(label)) return 'oil_drop';
   // 3. Kitchen utensils & food props
   if (/木勺|汤勺|竹勺|叉子|筷|棉花糖签/.test(label)) return 'wooden_spoon';
-  if (/画筒|卷筒|图纸筒|快递筒|夹层/.test(label)) return 'envelope';
+  if (/画筒|卷筒|图纸筒|快递筒|纸筒|夹层/.test(label)) return 'envelope';
   if (/面粉袋|沙袋|布袋|纸袋|快递袋|封箱带|手提箱|行李|箱|宝箱|裱花嘴|奶油袋|袋/.test(label)) return 'flour_sack';
-  if (/藤篮|篮子|果篮|贝壳盒|金属盒|盒/.test(label)) return 'basket';
+  if (/藤篮|篮子|果篮|贝壳盒|金属盒|蒸笼|竹筒|盒/.test(label)) return 'basket';
   if (/花盆|盆栽|花朵|花瓣|花泥|竹叶|花茎|蜘蛛网/.test(label)) return 'flower_pot';
   if (/橡皮鸭|鸭|糖纸|糖霜|红薯派|派/.test(label)) return 'duck';
   // 4. Documents, cards, receipts, tickets & books
@@ -846,7 +846,7 @@ export function resolveVectorPropFromLabel(label: string): VectorPropId {
   if (/钥匙|撬锁|电池盖|锁/.test(label)) return 'key';
   if (/扫帚|拖把/.test(label)) return 'broom';
   if (/铅笔|彩笔|斜头|毛笔|笔迹|笔|打孔屑/.test(label)) return 'pencil';
-  if (/闪光|夜光|纸屑|亮片|蜡烛|灯|冰柱|蜘蛛|蛋壳|南瓜/.test(label)) return 'sparkle';
+  if (/闪光|夜光|纸屑|亮片|蜡烛|灯|手电筒|冰柱|蜘蛛|蛋壳|南瓜/.test(label)) return 'sparkle';
   if (/反光|误拍|照片|橱窗|画板|伞|鹅卵石|石头|灰尘|缝隙|蜂蜡|瓜子/.test(label)) return 'photo';
   return 'magnifying_glass';
 }

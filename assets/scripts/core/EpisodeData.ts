@@ -5465,8 +5465,8 @@ export const EPISODES: EpisodeDef[] = [
         "isDistractor": true,
         "hitboxes": [
           {
-            "rx": 0.86,
-            "ry": 0.64,
+            "rx": 0.78,
+            "ry": 0.68,
             "r": 0.085
           }
         ]
