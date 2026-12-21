@@ -89,7 +89,7 @@ export const SHARED_VOICE_POOL = {
         role: 'pupu',
         text: '打开侦探笔记本，再核对一遍已经记录的线索吧！',
     },
-} as const satisfies Record<string, SharedVoiceEntry>;
+} as const;
 
 export type SharedVoiceKey = keyof typeof SHARED_VOICE_POOL;
 
