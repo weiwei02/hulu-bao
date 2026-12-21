@@ -24,17 +24,17 @@
 
 | 侦探事务所主界面 | 案件档案选关 | 漫画开场 · 绿叶小镇 |
 | :---: | :---: | :---: |
-| <img src="remote_bundles/scenes/ui_detective_office_day.jpg" alt="侦探事务所主界面" width="280" /> | <img src="remote_bundles/scenes/ui_episodes_archive.jpg" alt="案件档案选关" width="280" /> | <img src="remote_bundles/scenes/stage_story_village_morning.jpg" alt="绿叶小镇晨景" width="280" /> |
+| <img src="docs/assets/previews/ui_detective_office_day.jpg" alt="侦探事务所主界面" width="280" /> | <img src="docs/assets/previews/ui_episodes_archive.jpg" alt="案件档案选关" width="280" /> | <img src="docs/assets/previews/stage_story_village_morning.jpg" alt="绿叶小镇晨景" width="280" /> |
 | 每日委托、案件入口与事务所氛围 | 分季选关与档案进度墙 | 两格漫画分镜引出悬念 |
 
 | 现场搜证 · 面包巷 | 排除法推理板 | 嫌疑人画廊 |
 | :---: | :---: | :---: |
-| <img src="remote_bundles/scenes/stage_explore_bakery_lane.jpg" alt="面包巷现场搜证" width="280" /> | <img src="remote_bundles/scenes/ui_deduction_board.jpg" alt="推理板" width="280" /> | <img src="remote_bundles/scenes/ui_suspect_gallery.jpg" alt="嫌疑人画廊" width="280" /> |
+| <img src="docs/assets/previews/stage_explore_bakery_lane.jpg" alt="面包巷现场搜证" width="280" /> | <img src="docs/assets/previews/ui_deduction_board.jpg" alt="推理板" width="280" /> | <img src="docs/assets/previews/ui_suspect_gallery.jpg" alt="嫌疑人画廊" width="280" /> |
 | 点击真实画面物体收集 8 件线索（4 真 + 4 干扰） | 无剧透排除法交互推演 | 公开身份展示与最终指认 |
 
 | 高潮当面对质 | 迷宫追捕 · 海风港湾 | 破案胜利结算 |
 | :---: | :---: | :---: |
-| <img src="remote_bundles/scenes/stage_contra_night_spotlight.jpg" alt="夜间对质舞台" width="280" /> | <img src="remote_bundles/scenes/stage_maze_harbor_dock.jpg" alt="海风港湾追捕" width="280" /> | <img src="remote_bundles/scenes/ui_result_win.jpg" alt="破案胜利结算" width="280" /> |
+| <img src="docs/assets/previews/stage_contra_night_spotlight.jpg" alt="夜间对质舞台" width="280" /> | <img src="docs/assets/previews/stage_maze_harbor_dock.jpg" alt="海风港湾追捕" width="280" /> | <img src="docs/assets/previews/ui_result_win.jpg" alt="破案胜利结算" width="280" /> |
 | 3 轮单证出示对质，拆穿谎言 | 终局益智追捕与多玩法机关 | 推理分 + 益智分双维结算 |
 
 ## 核心主角立绘（`assets/resources/images/`）
