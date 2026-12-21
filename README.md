@@ -51,7 +51,7 @@
 - **科学常识与儿童安全**：诡计涵盖光学反射、热空气对流、磁力穿透、摩尔斯电码、晶体形态与声学阻尼等真实原理，严禁出现品尝不明液体或危险示范。
 - **30+ 种益智脑力玩法**：由 `assets/scripts/PuzzleRenderer.ts` 与 `assets/scripts/core/PuzzleCatalog.ts` 驱动，涵盖密码锁、证物数独、激光电网校准、滑块华容道、找不同、时间线还原、天平推理等。
 - **混合美术与分包架构**：核心场景与 6 位主角保留手绘漫画原画，道具与环境痕迹由 `VectorPropKit.ts` 矢量化并通过 `SceneThemeComposer.ts` 合成多主题场景；`assets/bundles/` 与 `remote_bundles/` 支持微信小游戏包体瘦身。
-- **300 话扩编路线图**：已完成第 1–9 季（**`EP01`–`EP90`**）正式细化剧本，并备好第 7–30 季（`EP61`–`EP300`）完整规划与分话蓝图。
+- **300 话扩编路线图**：已完成第 1–9 季（**`EP01`–`EP90`**）正式细化剧本，并备好后续第 10–30 季（`EP91`–`EP300`）完整规划与分话蓝图。
 
 ## 目录结构
 
@@ -135,7 +135,7 @@ export const COS_CONFIG: CosRemoteConfig = {
     },
     customCharacterPath: 'characters_custom',
     heroDisplayName: '呼噜宝侦探',
-    sidekickDisplayName: '橡果小熊',
+    sidekickDisplayName: '小熊布朗',
 };
 ```
 

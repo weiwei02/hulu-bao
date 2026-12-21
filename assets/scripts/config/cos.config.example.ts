@@ -48,5 +48,5 @@ export const COS_CONFIG: CosRemoteConfig = {
     },
     customCharacterPath: 'characters_custom',
     heroDisplayName: '呼噜宝侦探',
-    sidekickDisplayName: '橡果小熊',
+    sidekickDisplayName: '小熊布朗',
 };
